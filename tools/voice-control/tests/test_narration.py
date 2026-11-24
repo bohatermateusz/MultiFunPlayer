@@ -127,6 +127,7 @@ class Narration(Server):
     def test_tasks_are_mixed_in_and_never_repeat(self):
         self.c.persona_cfg["narration"]["tasks"]["enabled"] = True
         self.c.persona_cfg["narration"]["tasks"]["share"] = [1.0] * 5
+        self.c.persona_cfg["repeat_synonyms"] = {"za": ["Powtórz za mną"], "to": ["powtórz to"], "że": ["Powtórz"], "": ["Powtórz"]}
         self.c.persona_cfg["initiative"]["session_seconds"] = 100_000
         self.c.persona_cfg["escalation"]["heat_reset"] = 10 ** 9
         self.c._heat, self.c._heat_last = 100.0, self.clock.t          # stage 4: everything up to stage 4 is allowed

@@ -70,7 +70,16 @@ def strip_side_words(text):
     return " ".join(low.split())
 
 
-REPEAT_RE = re.compile(r"(?:powtórz|powiedz\s+dokładnie|powiedz\s+głośno|repeat|say\s+it)(?:[\s,]+\w+){0,3}\s*:\s*['\"„“]?(.+?)['\"”]?\s*$", re.I)
+REPEAT_RE = re.compile(r"(?:powtórz|powiedz\s+dokładnie|powiedz\s+głośno|powiedz\s+za\s+mną|mów\s+za\s+mną|szepnij|wyjęcz|wyrecytuj|"
+                       r"wyznaj|przyznaj\s+na\s+głos|wykrztuś|repeat|say\s+it)(?:[\s,]+\w+){0,3}\s*:\s*['\"„“]?(.+?)['\"”]?\s*$", re.I)
+# "powtórz" in its forms: "Powtórz za mną:", "powtórz to", "Powtórz, że", "Powtórz:" (what follows decides the synonyms)
+REPEAT_WORD = re.compile(r"\b(powtórz)(\s+za\s+mną|\s+to\b|(?=\s*,\s*że\b)|)", re.I)
+REPEAT_SYNONYMS = {
+    "za": ["Powiedz za mną", "Mów za mną", "Szepnij za mną", "Wyjęcz za mną", "Wyrecytuj za mną", "Powtórz za mną"],
+    "to": ["powiedz to", "wyznaj to", "przyznaj to", "wyjęcz to", "wykrztuś to", "powtórz to"],
+    "że": ["Przyznaj", "Powiedz", "Wyznaj", "Przyznaj na głos", "Powtórz"],
+    "": ["Powiedz głośno", "Szepnij", "Przyznaj na głos", "Wyznaj", "Wyjęcz", "Wykrztuś", "Wyrecytuj", "Mów za mną", "Powtórz"],
+}
 
 
 def repeat_target(line):
@@ -446,6 +455,7 @@ class Controller:
             if answer and self.persona_active() and not self.busy():
                 self._moans_heard, self._moan_answered = 0, now
                 line, theme, stage = self._moan_line()
+                line = self.vary_repeat_word(line)
                 if line:
                     self._history.append(("assistant", line))
                     del self._history[:-24]
@@ -1062,10 +1072,18 @@ class Controller:
         """a pool line for the theme at the intensity the session has reached, else a milder one. -> (line, key)"""
         from lines import level_key
         labels = self.persona_cfg["narration"].get("levels") or {}
+        gap = float(self.persona_cfg.get("repeat_gap_seconds", 0))
         for level in range(self._level_of(theme, stage, soft), -1, -1):
             key = level_key(theme, labels.get(str(level)) if level else "")
             line = self.pool.take(key, self.rng)
+            for _ in range(2):
+                # "powtórz za mną" again so soon: another line (user, 2026-11-24)
+                if not (line and gap and repeat_target(line) and self.clock() - getattr(self, "_last_repeat_order", -1e18) < gap):
+                    break
+                line = self.pool.take(key, self.rng) or line
             if line:
+                if repeat_target(line):
+                    self._last_repeat_order = self.clock()
                 return line, key
         return None, level_key(theme, labels.get(str(self._level_of(theme, stage, soft))) if self._level_of(theme, stage, soft) else "")
 
@@ -1361,6 +1379,7 @@ class Controller:
                 recycled = bool(line)
         if not line:
             return None, None
+        line = self.vary_repeat_word(line)
         with self._lock:
             self._history.append(("assistant", line))
             del self._history[:-24]
@@ -1623,8 +1642,38 @@ class Controller:
         if self.pool is not None:
             self.pool.remember(line)
 
+    def vary_repeat_word(self, line):
+        """"powtórz" swapped for one of its synonyms not used lately (persona.repeat_synonyms; user, 2026-11-24: "nie chcę
+        co chwilę słyszeć »powtórz«") - the order to repeat is still recognised (REPEAT_RE knows them all)"""
+        table = self.persona_cfg.get("repeat_synonyms") or REPEAT_SYNONYMS
+        if not line or self.language != "pl":
+            return line
+
+        def swap(m):
+            tail = m.group(2) or ""
+            kind = "za" if "za" in tail.lower() else "to" if tail.strip().lower() == "to" else \
+                "że" if re.match(r"\s*,\s*że\b", line[m.end():]) else ""
+            options = list(table.get(kind) or [m.group(0)])
+            if "głośn" in line[m.end():m.end() + 20].lower():
+                options = [o for o in options if not o.lower().startswith("szepnij")] or options   # not "Szepnij, głośno"
+            recent = getattr(self, "_repeat_words_recent", [])
+            fresh = [o for o in options if o.lower() not in recent] or options
+            pick = self.rng.choice(fresh)
+            self._repeat_words_recent = (recent + [pick.lower()])[-6:]
+            if m.group(1)[:1].isupper():
+                return pick[:1].upper() + pick[1:]
+            return pick[:1].lower() + pick[1:]
+        return REPEAT_WORD.sub(swap, line)
+
     def _say(self, outcome):
         line = outcome.extra.get("say")
+        if line and REPEAT_WORD.search(line) and not outcome.extra.get("nudge") and \
+                outcome.extra.get("source") not in ("pool", "live", "task"):   # (those are varied where they are made)
+            varied = self.vary_repeat_word(line)
+            if varied != line:
+                outcome.extra["say"] = varied
+                self._history = [(r, varied if t == line else t) for r, t in self._history]
+                line = varied
         if line and outcome.extra.get("source") not in ("pool", "task") and not in_language(line, self.language):
             # the model slipped into the other language (it copies the Polish examples of its prompt): a line of hers in
             # the language of the session is said instead
@@ -1676,7 +1725,7 @@ class Controller:
         low = line.lower()
         if extra.get("source") == "task":
             return "task"
-        if low.startswith(("powtórz za mną", "repeat after me", "powtórz:", "repeat:")):
+        if low.startswith(("powtórz za mną", "repeat after me", "powtórz:", "repeat:")) or repeat_target(line):
             return "affirmation"
         theme = str(extra.get("theme", "")).lower()
         if theme.startswith(("po sesji", "aftercare")) or extra.get("aftercare"):
@@ -2088,6 +2137,7 @@ class Controller:
         if not line:
             return None
         line, called = self._addressed(line, tone, stage, soft)
+        line = self.vary_repeat_word(line)
         mcfg = self.persona_cfg.get("moans") or {}
         if source != "task" and not soft and self.moaning() and self.rng.random() < float(mcfg.get("narration_share", 0.5)):
             opener = self._moan_opener(stage)
@@ -2163,6 +2213,7 @@ class Controller:
             return None
         if self.is_repeat(line) or self.is_banned(line):
             return None                          # said already / about "Pani": silence is better than the same line again
+        line = self.vary_repeat_word(line)
         with self._lock:
             self._nudges += 1
             tone, harsh = self._tone_now

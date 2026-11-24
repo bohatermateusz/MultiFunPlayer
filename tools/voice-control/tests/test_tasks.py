@@ -833,3 +833,22 @@ class Moaning(Server):
         self.say("kochanie, szybciej", request="none")
         self.assertFalse(self.c.moaning())
         self.assertEqual(self.c._quiet_after_user(n), float(n.get("quiet_after_user", 20)))
+
+
+class RepeatWord(Server):
+    """2026-11-24 (3): not "powtórz" every time - synonyms, and the order to repeat is still understood"""
+
+    def test_powtorz_is_varied_and_still_an_order_to_repeat(self):
+        from controller import repeat_target
+        lines = ["Powtórz za mną: jestem ich trans dziwką.", "Powtórz: jestem ich dziewczynką do ruchania.",
+                 "Dobrze, dziwko, powtórz to mocniej.", "Powtórz, że nie masz własnej woli.", "Powtórz, głośno: jestem posłuszną sissi."]
+        words = []
+        for _ in range(4):
+            for line in lines:
+                out = self.c.vary_repeat_word(line)
+                words.append(out.split(":")[0].split(",")[0])
+                if ":" in line:
+                    self.assertEqual(repeat_target(out), repeat_target(line), out)
+                self.assertNotIn("Szepnij, głośno", out)
+        self.assertLess(sum("owtórz" in w for w in words), len(words) // 3, words)
+        self.assertEqual(self.c.vary_repeat_word("Dziękuję, że się nie powtarzasz."), "Dziękuję, że się nie powtarzasz.")

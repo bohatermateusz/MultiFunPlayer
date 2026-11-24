@@ -253,7 +253,8 @@ class PersonaTests(unittest.TestCase):
     def test_conversation_without_a_request_is_talk(self):
         o = self.say("kochanie, jestem Twoja", request="none", confession=True, granted="Wiem. Powtórz.", denied="Jeszcze nie.")
         self.assertEqual(o.status, "talk")
-        self.assertEqual(self.said[-1], "Wiem. Powtórz.")            # nothing pending: she talks, no "Jeszcze nie"
+        from controller import REPEAT_SYNONYMS
+        self.assertIn(self.said[-1], ["Wiem. " + w + "." for w in REPEAT_SYNONYMS[""]])   # ("powtórz" varied, 2026-11-24)            # nothing pending: she talks, no "Jeszcze nie"
         self.assertEqual(self.runs, [])
         self.assertTrue(self.c.in_reply_window())
 
