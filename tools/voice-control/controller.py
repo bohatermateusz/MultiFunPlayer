@@ -429,22 +429,93 @@ class Controller:
         return 0 < len(words) <= 3 and all(self.MOAN.fullmatch(w) for w in words)
 
     def _moan_outcome(self, transcript):
-        """persona.moans: she answers only every n-th moan and not within min_gap_seconds of the last answer to one
-        (2026-11-24: 237 of 509 utterances were moans, each one answered - that is where her lines repeated)"""
+        """persona.moans: his moaning is good - she answers every n-th moan (not within min_gap_seconds of the last
+        answer) with a line that says she hears him (openers[stage]) and goes on with his fantasy (_moan_line); the
+        other moans only keep her narration close (moaning). 2026-11-24: 237 of 509 utterances were moans, each one
+        answered by the model with the same few sentences, and each one delayed her narration by quiet_after_user."""
         cfg = self.persona_cfg.get("moans") or {}
         if not cfg.get("enabled") or not self.is_moan(transcript) or self.mentions_safe_word(transcript):
+            self._last_moan = None
             return None
         now = self.clock()
         with self._lock:
-            self._last_heard = now
+            self._last_moan = now
             self._moans_heard = getattr(self, "_moans_heard", 0) + 1
             last = getattr(self, "_moan_answered", -1e18)
-            if self._moans_heard >= int(cfg.get("every", 3)) and now - last >= float(cfg.get("min_gap_seconds", 20)):
+            answer = self._moans_heard >= int(cfg.get("every", 3)) and now - last >= float(cfg.get("min_gap_seconds", 20))
+            if answer and self.persona_active() and not self.busy():
                 self._moans_heard, self._moan_answered = 0, now
-                return None                        # this one she answers, as usual
+                line, theme, stage = self._moan_line()
+                if line:
+                    self._history.append(("assistant", line))
+                    del self._history[:-24]
+                    self._last_line = now
+                    tone = "ostry" if stage >= 2 else "czuły"
+                    o = Outcome("talk", "a moan: she hears it and goes on with his fantasy", "", 0.0, "persona",
+                                {"say": line, "stage": stage, "tone": tone, "theme": theme, "source": "pool",
+                                 "kind": "narration", "moan": True})
+                    self._log(transcript, o)
+                    return self._say(o)
         o = Outcome("ignored", "a moan (she lets it be)")
         self._log(transcript, o)
         return o
+
+    def _quiet_after_user(self, ncfg):
+        """how long her narration waits after his voice: after words quiet_after_user, after moaning only
+        persona.moans.quiet_seconds - his moans are not words to answer first, they are the moment to talk"""
+        if self.moaning():
+            return float((self.persona_cfg.get("moans") or {}).get("quiet_seconds", 3))
+        return float(ncfg.get("quiet_after_user", 20))
+
+    def moaning(self):
+        """he moaned lately (persona.moans.window_seconds) and has said nothing else since"""
+        cfg = self.persona_cfg.get("moans") or {}
+        last = getattr(self, "_last_moan", None)
+        return last is not None and self.clock() - last < float(cfg.get("window_seconds", 30))
+
+    def _moan_opener(self, stage):
+        """a few words that say she hears him moan (persona.moans.openers, by stage; the stage below joins in)"""
+        openers = (self.persona_cfg.get("moans") or {}).get("openers") or {}
+        options = [o for s in (stage - 1, stage) for o in openers.get(str(max(0, s)), [])]
+        if not options:
+            return ""
+        recent = getattr(self, "_openers_recent", [])
+        fresh = [o for o in options if o not in recent] or options
+        pick = self.rng.choice(fresh)
+        self._openers_recent = (recent + [pick])[-max(1, len(options) * 2 // 3):]
+        return pick
+
+    def _his_fantasy_themes(self, cfg):
+        """the themes of what he said out loud: the one said lately first, then everything he said this session"""
+        if getattr(self, "_followed", None) and self.clock() < getattr(self, "_followed_until", 0):
+            return list(self._followed)
+        return [t for t in getattr(self, "_his_themes", []) if t in cfg["themes"]]
+
+    def _moan_line(self):
+        """her answer to his moaning: the opener and a fresh line of his fantasy (what he said this session; else the
+        film's story; else any theme of the stage) -> (line, theme, stage); (None, None, stage) when nothing is left"""
+        cfg = self.persona_cfg["narration"]
+        stage = self.stage()
+        soft = self.cooldown_active()
+        mine = [] if soft else self._his_fantasy_themes(cfg)
+        story = [] if soft else [t for t in self._refresh_storyline() if self.theme_stage(t, cfg) <= stage]
+        allowed = self._narration_themes(cfg, soft, stage)
+        line, theme = None, None
+        if self.pool is not None:
+            for group in (mine, story, allowed):
+                group = [t for t in group if t not in self._themes_recent[-1:]] or group
+                if not group:
+                    continue
+                pick = self.rng.choice(group)
+                line, _, theme = self._take_fresh(pick, group, stage, soft)
+                if line:
+                    break
+        opener = self._moan_opener(stage)
+        if not line:
+            return (opener or None), None, stage
+        self._themes_recent.append(theme)
+        del self._themes_recent[:-len(cfg["themes"])]
+        return " ".join(x for x in (opener, line) if x), theme, stage
 
     def _echo_outcome(self, transcript):
         if self.PROMPT_LEAK.search(transcript or ""):
@@ -481,6 +552,8 @@ class Controller:
                     with self._lock:
                         self._followed = full
                         self._followed_until = self.clock() + float(rules.get("minutes", 5)) * 60
+                        mine = [t for t in getattr(self, "_his_themes", []) if t not in full]
+                        self._his_themes = (mine + full)[-12:]
                 return
 
     def handle(self, transcript: str) -> Outcome:
@@ -1133,7 +1206,7 @@ class Controller:
             gap = float(cfg.get("cum_gap", 8)) if urgent else float(cfg.get("event_gap", 15))
             # the pause after her last line: the cum (and the moment before it) needs only its lower end
             pause = now - self._pause_from < self._min_gap()[0] if urgent else now < self._pause_until
-            if pause or now - self._last_line < gap or now - self._last_heard < float(ncfg.get("quiet_after_user", 20)):
+            if pause or now - self._last_line < gap or now - self._last_heard < self._quiet_after_user(ncfg):
                 return None                       # the moment stays pending while its window lasts
             if self._owed is not None and now - self._last_line < 25.0:
                 return None
@@ -1249,6 +1322,8 @@ class Controller:
             allowed = pick or reached
             story = [t for t in self._refresh_storyline() if t in allowed and t not in self._themes_recent[-2:]]
             followed = getattr(self, "_followed", None) if self.clock() < getattr(self, "_followed_until", 0) else None
+            if not followed and self.moaning():
+                followed = [t for t in getattr(self, "_his_themes", []) if t in cfg["themes"]] or None
             if followed and self._story_rng.random() < float((cfg.get("follow_him") or {}).get("share", 0.7)):
                 # his own fantasy, said out loud: whatever stage the session is at
                 return [t for t in followed if t not in self._themes_recent[-1:]] or followed
@@ -1954,7 +2029,7 @@ class Controller:
                 return None
             if now < self._narration_due or now < self._pause_until or now - self._last_line < 15.0:
                 return None
-            if now - self._last_heard < float(cfg.get("quiet_after_user", 20)):
+            if now - self._last_heard < self._quiet_after_user(cfg):
                 return None                       # he has just spoken: she answers first, the comment waits
             if self._owed is not None and now - self._last_line < 25.0:
                 return None                       # she is waiting for what she demanded
@@ -2013,6 +2088,11 @@ class Controller:
         if not line:
             return None
         line, called = self._addressed(line, tone, stage, soft)
+        mcfg = self.persona_cfg.get("moans") or {}
+        if source != "task" and not soft and self.moaning() and self.rng.random() < float(mcfg.get("narration_share", 0.5)):
+            opener = self._moan_opener(stage)
+            if opener and not repeat_target(line):
+                line = opener + " " + line         # he moans: she says she hears it
         rewards = self._rewards_cfg()
         if source == "task" and rewards.get("enabled") and self.language == "pl":
             order = spont or {"line": line, "done": []}

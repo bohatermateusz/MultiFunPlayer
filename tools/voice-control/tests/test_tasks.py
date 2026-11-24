@@ -783,3 +783,53 @@ class SeventhSession(Server):
             self.assertGreaterEqual(len(n["pool"]["seed"][theme]), 10, name)
             self.assertTrue(all(len(n["pool"]["seed_up"][name][k]) >= 5 for k in ("1", "2")), name)
             self.assertTrue(any(name in v for v in n["theme_stages"].values()), name)
+
+
+class Moaning(Server):
+    """2026-11-24 (2): his moaning is good - she should hear it and answer with his fantasy, and it must not silence her"""
+
+    def setUp(self):
+        super().setUp()
+        import copy
+        self.c.persona_cfg = copy.deepcopy(P)
+        self.say("kochanie, jestem twoja", request="none")      # a session is on
+        self.said.clear()
+
+    def test_an_answered_moan_says_she_hears_it_and_goes_on_with_his_fantasy(self):
+        class Pool:
+            def __init__(self):
+                self.asked = []
+            def take(self, theme, rng=None):
+                self.asked.append(theme)
+                return "Linia o " + theme.split(" - ")[0] + "."
+            def left(self, theme):
+                return 10
+            def remember(self, line):
+                pass
+            def is_repeat(self, line):
+                return False
+        self.c.pool = Pool()
+        self.c._take_line = lambda theme, stage, soft=False: (self.c.pool.take(theme), theme)
+        self.say("W ciągu dnia jesteś bezrobotna, przyszli sobie poruchać.", request="none")
+        self.clock.t += 400                                         # past follow_minutes: still his fantasy
+        lines = []
+        for _ in range(12):
+            self.clock.t += 8
+            o = self.say("Mhm.", request="none")
+            if o.extra.get("moan"):
+                lines.append(o.extra["say"])
+        self.assertGreaterEqual(len(lines), 2)
+        openers = [x for v in P["moans"]["openers"].values() for x in v]
+        for line in lines:
+            self.assertTrue(any(line.startswith(x) for x in openers), line)
+            self.assertTrue("bezrobotna z wyboru" in line or "klucze u nich" in line, line)
+
+    def test_moaning_does_not_silence_her_narration(self):
+        n = self.c.persona_cfg["narration"]
+        self.clock.t += 5
+        self.say("Mhm.", request="none")
+        self.assertTrue(self.c.moaning())
+        self.assertLessEqual(self.c._quiet_after_user(n), P["moans"]["quiet_seconds"])
+        self.say("kochanie, szybciej", request="none")
+        self.assertFalse(self.c.moaning())
+        self.assertEqual(self.c._quiet_after_user(n), float(n.get("quiet_after_user", 20)))
