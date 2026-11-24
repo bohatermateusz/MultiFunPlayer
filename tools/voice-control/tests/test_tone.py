@@ -206,7 +206,8 @@ class HarderDice(unittest.TestCase):
         self.assertEqual(P["manners"]["penalty_seconds"], 0)
         self.assertFalse(P["last_second"]["enabled"])
         self.assertEqual(set(P["manners"]["task_demands"]["chance"]), {0.5})
-        self.assertEqual(set(P["narration"]["tasks"]["share"]), {0.5})
+        # (2026-11-24: fewer orders - they drowned the stories out, "dostaniesz nagrodę" again and again)
+        self.assertEqual(P["narration"]["tasks"]["share"], [0.35, 0.3, 0.3, 0.25, 0.25])
         self.assertEqual(set(P["narration"]["tasks"]["rewards"]["lube_p"].values()), {0.5})
         self.assertEqual(P["lube"]["rear_share"], 0.5)
 

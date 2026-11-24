@@ -1130,6 +1130,7 @@
   "timeout": 8,
   "history_turns": 8,
   "reply_window": 60,
+  "moans": {"_comment": "A moan or a filler alone (Mhm., Ach..., Hm?): she answers only every n-th one and not within min_gap_seconds of the last answer to one; the rest are logged as ignored (2026-11-24: 237 of 509 utterances were moans).", "enabled": true, "every": 3, "min_gap_seconds": 20},
   "base_p": 1.0,
   "max_p": 1.0,
   "machine_lines": {"front": ["Teraz on jest w twoich ustach. Ssij.", "Zmiana. Buzia otwarta, bierze cię od przodu.", "Teraz pieprzy cię w usta. Gardło luźno.", "Przód. Weź go głęboko do buzi."], "rear": ["Teraz on jest z tyłu. Wypnij się.", "Zmiana. Znowu bierze cię w dupę.", "Teraz od tyłu. Rozluźnij się.", "Tył. Pupa w górę, wchodzi w ciebie."]},
@@ -1430,7 +1431,8 @@
       "dziureczko moja",
       "moja sissy",
       "słodka Analeno",
-      "księżniczko"
+      "księżniczko",
+      "moja trans kobieto"
      ],
      "2": [
       "dziureczko",
@@ -1438,14 +1440,16 @@
       "moja posłuszna Analeno",
       "słodka dziureczko",
       "moja dziurko",
-      "laleczko do zabawy"
+      "laleczko do zabawy",
+      "moja trans dziurko"
      ],
      "3": [
       "moja dziureczko do użytku",
       "moja śliczna dziwko",
       "kochana dziureczko",
       "moja grzeczna dziwko",
-      "Analenko moja"
+      "Analenko moja",
+      "ich ulubiona trans dziwko"
      ],
      "4": [
       "moja kochana dziwko",
@@ -1467,7 +1471,8 @@
       "rozpustnico",
       "lalko",
       "bezwstydna Analeno",
-      "mała zdzirko"
+      "mała zdzirko",
+      "transko"
      ],
      "2": [
       "dziwko",
@@ -1475,7 +1480,9 @@
       "dziurko",
       "zdziro",
       "analna lalko",
-      "dupodajko"
+      "dupodajko",
+      "trans kobieto",
+      "trans dziwko"
      ],
      "3": [
       "analny rowie",
@@ -1483,7 +1490,10 @@
       "dziuro",
       "szmato do ruchania",
       "zbiorniczku na spermę",
-      "Analeno, ty dziwko"
+      "Analeno, ty dziwko",
+      "trans dziuro",
+      "trans szmato",
+      "płynna dziwko"
      ],
      "4": [
       "analny rowie",
@@ -1492,7 +1502,11 @@
       "publiczna dziuro",
       "analna szmato",
       "rowie do ruchania",
-      "dziwko"
+      "dziwko",
+      "trans dziuro do spuszczania",
+      "rozjebana trans dziuro",
+      "trans szmato do ruchania",
+      "ich trans spluwaczko"
      ]
     },
     "identity": {
@@ -1509,28 +1523,35 @@
        "Powiedz sobie w myślach: jestem Analena.",
        "Analena. Tak masz na imię, kiedy jesteś ich.",
        "Jesteś moją grzeczną Analeną.",
-       "Teraz jesteś Analeną. Moją."
+       "Teraz jesteś Analeną. Moją.",
+       "Jesteś trans kobietą. Ich trans kobietą do ruchania."
       ],
       "2": [
        "Jesteś Analena, moja dziureczka.",
        "Pamiętaj, kim jesteś: moją posłuszną Analeną.",
        "Twoje imię to Analena. Twoja rola to dawać.",
        "Jesteś moją dziureczką do zabawy.",
-       "Analena to dziewczyna, która daje. Ty nią jesteś."
+       "Analena to dziewczyna, która daje. Ty nią jesteś.",
+       "Jesteś trans kobietą do ruchania. Ich ulubioną.",
+       "Jedna litera różnicy, Analeno. Dla nich jesteś kobietą."
       ],
       "3": [
        "Jesteś moją dziureczką, Analeno. Niczym więcej.",
        "Analena znaczy dziureczka. Moja.",
        "Jesteś moją grzeczną dziwką, Analeno.",
        "Powtarzaj w myślach: jestem Analena, dziureczka do użytku.",
-       "Jesteś dla nich, Analeno. I dla mnie."
+       "Jesteś dla nich, Analeno. I dla mnie.",
+       "Jesteś ich ulubioną trans dziwką, Analeno.",
+       "Lepsza od kobiety. Bo dajesz dupy bez gadania."
       ],
       "4": [
        "Jesteś Analena. Dziurka do użytku. Moja.",
        "Pamiętaj, kim jesteś: kochaną dziwką do spuszczania.",
        "Jesteś moim słodkim rowkiem, Analeno.",
        "Jesteś moją kochaną szmatką. Zawsze będziesz.",
-       "Analena. Moja dziurka na ich spermę."
+       "Analena. Moja dziurka na ich spermę.",
+       "Jesteś ich trans dziurką, Analeno. Kochaną i pełną.",
+       "Moja trans dziwka. Ich ulubiona dziura."
       ]
      },
      "sharp": {
@@ -1544,14 +1565,17 @@
        "Jesteś moją zdzirką, Analeno.",
        "Pamiętaj, kim jesteś: rozpustną Analeną.",
        "Jesteś bezwstydna, Analeno. Wszyscy to widzą.",
-       "Analena nie ma wstydu. Ty też nie."
+       "Analena nie ma wstydu. Ty też nie.",
+       "Jesteś transką, Analeno. Nie udawaj, że nie."
       ],
       "2": [
        "Jesteś dziwką, Analeno. I dobrze o tym wiesz.",
        "Pamiętaj, kim jesteś: dziurą do zabawy.",
        "Analena to dziwka. Ty jesteś Analena.",
        "Jesteś szmatą do ruchania, Analeno.",
-       "Nie jesteś nikim więcej niż ich dziurką."
+       "Nie jesteś nikim więcej niż ich dziurką.",
+       "Jesteś trans dziwką, Analeno. Wszyscy to widzą.",
+       "Nie on, nie ona. Płynna dziwka do ruchania."
       ],
       "3": [
        "Jesteś analną dziwką. Niczym więcej.",
@@ -1559,7 +1583,10 @@
        "Powtarzaj w myślach: jestem Analena, analna dziwka.",
        "Jesteś dziurą, Analeno. Dziurą do ruchania.",
        "Twoje imię to Analena. Twoja dupa to ich własność.",
-       "Jesteś zbiornikiem na spermę. Tak masz zapisane."
+       "Jesteś zbiornikiem na spermę. Tak masz zapisane.",
+       "Pamiętaj, kim jesteś: trans dziurą, w którą się spuszczają.",
+       "Lepsza od kobiety. Bo dajesz dupy bez gadania.",
+       "Jesteś trans szmatą, Analeno. Ich ulubioną."
       ],
       "4": [
        "Jesteś analnym rowem. Tylko tym.",
@@ -1568,7 +1595,10 @@
        "Jesteś publiczną dziurą, Analeno. Każdy może.",
        "Nie jesteś kobietą ani mężczyzną. Jesteś analną szmatą.",
        "Jesteś spermożerną szmatą. Tak cię nazywają i tak jest.",
-       "Pamiętaj, kim jesteś: dziurą do spuszczania, nikim więcej."
+       "Pamiętaj, kim jesteś: dziurą do spuszczania, nikim więcej.",
+       "Jesteś trans dziurą do spuszczania. Niczym więcej.",
+       "Rozjebana trans dziura. Tak masz na imię.",
+       "Trans dziwka na telefon. To jest twoje życie."
       ]
      }
     }
@@ -1665,7 +1695,10 @@
      "we mgle",
      "niewolnica przyjemności",
      "klub, gdzie nikt nie pyta",
-     "jej ciało"
+     "jej ciało",
+     "płynna",
+     "jedna litera",
+     "zaakceptowali ją"
     ],
     "3": [
      "rzecz",
@@ -1694,7 +1727,9 @@
      "pod stołem",
      "zbrukana i dumna",
      "sprzedana",
-     "nienasyceni"
+     "nienasyceni",
+     "ich ulubiona",
+     "lepsza niż kobieta"
     ],
     "4": [
      "bydło",
@@ -1708,13 +1743,19 @@
      "karmiona nimi",
      "kolejka na usta",
      "spuszczają się w dupę",
-     "zalanie"
+     "zalanie",
+     "trans dziura",
+     "trans dziwka na telefon",
+     "bezrobotna z wyboru",
+     "klucze u nich",
+     "pokazują ją kumplom"
     ]
    },
    "default_theme_stage": 2,
    "top_share": 0.6,
    "storyline_share": 0.5,
    "storyline_minutes": [8, 14],
+   "follow_him": {"_comment": "When he says his own fantasy out loud (the regex on his words), the themes it belongs to lead the narration for minutes, share of the picks, whatever the stage (user, 2026-11-24).", "enabled": true, "minutes": 5, "share": 0.7, "rules": [{"match": "bezrobot|w ciągu dnia|przerw\\w* na|po pracy|przyszli|przychodz", "themes": ["bezrobotna z wyboru", "klucze u nich"]}, {"match": "trans\\s*dziur|trans\\s*dziw|transk|trans\\s*szmat", "themes": ["trans dziura", "trans dziwka na telefon"]}, {"match": "trans", "themes": ["ich ulubiona", "zaakceptowali ją", "trans dziura"]}, {"match": "chromosom|jedna litera|\\bxy\\b|\\bxx\\b", "themes": ["jedna litera"]}, {"match": "fluid|płynn", "themes": ["płynna"]}, {"match": "lepsz\\w* niż|od kobiet|jak kobiet|jako kobiet|mam cip|cipk", "themes": ["lepsza niż kobieta", "jej ciało"]}, {"match": "klucz", "themes": ["klucze u nich"]}, {"match": "kumpl|koleg|znajom", "themes": ["pokazują ją kumplom"]}, {"match": "ulubion", "themes": ["ich ulubiona"]}, {"match": "telefon|dzwoni|numer", "themes": ["trans dziwka na telefon"]}]},
    "near_share": 0.25,
    "levels": {"1": "WERSJA OSTRZEJSZA (sesja poszła dalej niż ten wątek): wulgarniej, mocniej, bardziej uprzedmiotawiająco, mniej czułości", "2": "WERSJA NAJOSTRZEJSZA (szczyt sesji): skrajnie wulgarnie, bez litości i bez czułości; ona jest już tylko rzeczą, dziurą i ciałem do użytku"},
    "themes": [
@@ -1842,7 +1883,17 @@
     "cisza w głowie - w głowie robi się cicho: żadnych myśli, zmartwień ani planów, tylko oddech, ciepło i jego rytm; to najspokojniejsze miejsce, jakie zna",
     "sprzedana - ona ją sprzedała; licytacja, cena, nowi właściciele odbierają ją jak towar i teraz należy do nich",
     "jej ciało - nie ma już chuja, ma cipkę i dupę do ruchania, cycki i piękne nogi; jest tak piękna i ponętna, że oni nie mogą przestać",
-    "nienasyceni - oni się nigdy nie zaspokoją; naćpali ją i siebie, żeby lepiej ją wykorzystać; uwielbiają ją ruchać w dupcię"
+    "nienasyceni - oni się nigdy nie zaspokoją; naćpali ją i siebie, żeby lepiej ją wykorzystać; uwielbiają ją ruchać w dupcię",
+    "płynna - gender fluid: rano jeszcze udaje faceta, ale wystarczy jeden kutas w dupie i spływa w dziwkę; nie on, nie ona, tylko dziura, która sama się nadziewa",
+    "jedna litera - XY czy XX, jedna jebana litera różnicy w chromosomach; chuj jej nie czyta, dziura to dziura, a ona jest kobietą od środka, tam, gdzie się w nią spuszczają",
+    "zaakceptowali ją - na początku się krzywili i śmiali, a teraz walą do niej właśnie dlatego, że jest trans; polubili ją tak, jak lubi się dobrą dziurę, i wracają",
+    "ich ulubiona - ich ulubiona trans kobieta do ruchania; mogli mieć każdą, a wybierają ją, pytają o nią po imieniu, rezerwują ją jak ulubioną dziwkę",
+    "lepsza niż kobieta - mówią, że jest lepsza niż kobieta, bo oni tak wolą: bardziej się stara, wie, co czuje kutas, nie ma bólu głowy, nie mówi nie, ssie lepiej niż ich żony",
+    "bezrobotna z wyboru - rzuciła robotę celowo, bo jej etat to leżeć w domu z wypiętą dupą; oni wpadają w ciągu dnia, w przerwie na lunch, po zmianie, żeby się spuścić i wrócić do pracy",
+    "klucze u nich - sama rozdała im klucze do mieszkania; wchodzą bez pukania o każdej porze, rozpinają rozporek w progu, budzą ją kutasem, a ona zawsze czeka gotowa",
+    "pokazują ją kumplom - chwalą się nią kolegom jak nowym autem: musisz spróbować trans dziewczyny; przyprowadzają kumpli, polecają ją sobie jak dobry burdel",
+    "trans dziura - nie jest już kimś, jest ich trans dziurą, trans dziwką do spuszczania; ani kobieta, ani facet, tylko rozjebana dziura, z której cieknie ich sperma",
+    "trans dziwka na telefon - jej numer krąży po mieście, dzwonią po trans dziwkę o każdej porze; kolejka na klatce schodowej, jeden wychodzi, drugi już rozpina spodnie"
    ],
    "style": "Mów jak do ucha, szeptem z pewnością: krótkie frazy, wielokropki jako oddechy ('Odpuść… ja to trzymam… dobra dziewczynka.'), czasem 'powtórz za mną' i zdanie w pierwszej osobie, czasem jedno dosadne słowo. Nigdy pytania, nigdy wyjaśnienia.",
    "examples": [
@@ -1867,6 +1918,16 @@
     "retired": ["Dwóch naraz to nie orgy… to standard: jeden w buzi, drugi w kolejce. Tak wygląda twoje otoczenie.", "Ten lodzik w kamerze wyszedł ci lepiej niż całe twoje życie. Doczekał się recenzji. Wszystkich pozytywnych.", "Twoja technika miała więcej widzów niż kiedykolwiek twoje zdanie. Statystyki mówią samo: buzia lepsza niż głowa.", "Całe miasto zna twoją dupę od lepszej strony. Literalnie.", "Każdy, kto na ciebie patrzy, już to przemyślał. Sekundę dłużej niż trzeba. Wiesz w jakiej pozycji.", "Twoja dupa zbiera propozycje szybciej, niż twój mózg zdąża je odrzucać. Dlatego już nie odrzucasz.", "Nie jesteś pożądana jak piękny obrazek. Jesteś pożądana jak dobre miejsce. Robi się kolejkę.", "Twoje usta mają listę oczekujących. Rośnie lawinowo. Grzecznie poczekają. Ty też.", "Zanim skończysz tego jednego, trzech kolejnych już się zapisało. Taki obrót.", "Mogłabyś wprowadzić numeryczki. Ale po co — wszyscy i tak znają twoje usta na pamięć. Po prostu wchodzą."],
     "banned_words": ["maszyn", "silnik", "urządzen", "dildo", "launcher", "tryb ", "skrypt", "funscript", " vr ", "re:\\b(suk[aoęiąe]?|suczk\\w*|bitch\\w*)\\b", "re:\\bPani\\b", "re:należysz do mnie", "re:jesteś moja\\b", "re:moj[aą] własnoś"],
     "seed_up": {
+     "płynna": {"1": ["Płynna szmata. Rano krawat, wieczorem sperma na brodzie.", "Nie ma w tobie żadnego on. Jest dziura, która zmienia kształt pod kutasa.", "Spływasz w dziwkę szybciej, niż oni zdążą się rozebrać.", "Gender fluid… jesteś fluid od ich spermy, dziwko.", "Kim jesteś dzisiaj… tym, kogo akurat ruchają."], "2": ["Płynna… nie, cieknąca. Z dupy, z ust, z każdej dziury.", "Rozjebana płynna dziwka. Ani on, ani ona. Spluwaczka.", "Nie ma płci. Jest kolejka i twoja rozdziawiona dupa.", "Płyniesz z kutasa na kutasa jak ścierka po podłodze.", "Jedyne, co w tobie płynne, to ich sperma, którą z ciebie wylewają."]},
+     "jedna litera": {"1": ["Jedna litera. Nikt jej nie sprawdza, jak cię rżnie.", "XY w papierach, XXX w łóżku.", "Chromosomy możesz sobie wsadzić. Oni wsadzają co innego.", "Jedna litera różnicy, a łykasz więcej niż każda baba.", "Nauka mówi: jedna litera. Oni mówią: dupa jak u dziewczyny."], "2": ["Pierdolić litery. Jesteś dziurą, która ma Y w papierach.", "Jedna litera i zero wstydu. Rozkładaj się.", "Twoje chromosomy nikogo nie obchodzą. Twoja rozjebana dupa tak.", "Kobieta, nie kobieta… spuszczają się tak samo głęboko.", "Jedyna litera, jaka się liczy, to ta na twoim czole: D jak dziura."]},
+     "zaakceptowali ją": {"1": ["Śmiali się z trans dziwki. Teraz walą ją we trzech i nikt się nie śmieje.", "Polubili cię tak bardzo, że mówią o tobie żonom… że to biznesowe kolacje.", "Z obrzydzenia zrobiło się uzależnienie. Od twojej dupy.", "Udawali, że ich nie kręcisz. Twoja dupa ich zdradziła.", "Kochają cię. Jak kochają darmową dziurę pod ręką."], "2": ["Kiedyś pluli na takie jak ty. Teraz plują ci w usta i każą łykać.", "Zaakceptowali trans szmatę. Pod warunkiem, że zawsze jest mokra.", "Najgłośniej się śmiał. Teraz najgłębiej wchodzi.", "Twoje miejsce w ich świecie jest pod nimi. Z rozjebaną dupą.", "Polubili cię jak ulubioną spluwaczkę. Zawsze ta sama, zawsze pełna."]},
+     "ich ulubiona": {"1": ["Ulubiona trans szmata całej ekipy. Każdy zna smak twojego gardła.", "Mówią o tobie w szatni. Najlepsza trans dupa w mieście.", "Ich ulubiona, bo łyka bez marudzenia i dziękuje.", "Wybierają cię spośród wszystkich. Do najbrudniejszych rzeczy.", "Masz u nich stałe miejsce. Na czworakach, na środku pokoju."], "2": ["Ulubiona dziura do spuszczania. Zawsze pierwsza wybierana, zawsze ostatnia sucha.", "Ich ulubiona trans spluwaczka. Nawet nie pytają, czy masz dość.", "Faworytka. Znaczy: rżną cię najczęściej i najmocniej.", "Ulubiona, bo najtańsza. Bierzesz za darmo i jeszcze dziękujesz.", "Każdy z nich ma cię w telefonie jako trans dziurę. Z serduszkiem."]},
+     "lepsza niż kobieta": {"1": ["Jego żona dostaje całusa w policzek. Ty dostajesz całą jego spermę.", "Lepsza niż kobieta, bo nie trzeba ci kupować kwiatów. Wystarczy rozpiąć spodnie.", "Kobiety udają orgazm. Ty cieknąc z klatki nic nie musisz udawać.", "Mówią, że gardło masz głębsze niż wszystkie ich laski razem.", "Kobieta kaprysi. Trans dziwka klęka."], "2": ["Lepsza od kobiety o jedną rzecz: można cię rżnąć bez końca i nikt się nie przejmuje.", "Żadna baba nie łyknęła tyle, co ty dziś przed obiadem.", "Kobietę się szanuje. Ciebie się rżnie. Dlatego jesteś lepsza.", "Lepsza niż kobieta, bo szersza, chętniejsza i tańsza.", "Ich żony nawet nie wiedzą, że przegrywają z trans szmatą."]},
+     "bezrobotna z wyboru": {"1": ["Twój etat: osiem godzin na czworakach. Nadgodziny w gardle.", "Bezrobotna dziwka na pełen etat. Bez urlopu i bez L4.", "Kurier przyniósł paczkę i został na numerek. Taka twoja praca.", "Cała budowa wie, gdzie wpaść na przerwie. Do ciebie.", "Nie zarabiasz. Zbierasz. Spermę w dupie od rana."], "2": ["Pierwszy przychodzi o siódmej, ostatni o północy. Pomiędzy nie zdążysz się umyć.", "Pracujesz dupą na zmiany. Ich zmiany.", "Przerwa śniadaniowa, obiadowa, kawowa… każda w twojej dziurze.", "Jesteś firmową spluwaczką, chociaż nigdy tam nie pracowałaś.", "Bezrobotna, rozjebana i zawsze dostępna. Najlepsza posada w mieście."]},
+     "klucze u nich": {"1": ["Trzech kluczy już nie pamiętasz, komu dałaś. Przychodzą obcy.", "Wracasz ze sklepu, a w salonie czeka dwóch z wyciągniętymi kutasami.", "Twoje mieszkanie pachnie ich spermą. Wszędzie.", "Kluczyk na łańcuszku przy klatce. Drugi do drzwi. Oba nie u ciebie.", "Wchodzą w środku nocy, rżną cię i wychodzą, zanim się dobudzisz."], "2": ["Klucze krążą po mieście. Rano przy łóżku stoi kolejka.", "Nie mieszkasz tu. Jesteś tu przechowywana. Dla nich.", "Twoja sypialnia to publiczny kibel z jednym wyposażeniem: tobą.", "Zgrzyt zamka i rozkładasz nogi, zanim zobaczysz, kto to.", "Dawno przestałaś liczyć, ilu ma klucz. Twoja dupa liczy za ciebie."]},
+     "pokazują ją kumplom": {"1": ["Wieczór kawalerski. Ty jesteś atrakcją, nie striptizerka.", "Przekazują cię z rąk do rąk jak skręta na imprezie.", "Kumple z pracy, z siłowni, z osiedla. Każdy już był w tobie.", "Mówi: bierz, nie krępuj się, ona to lubi. I ty to lubisz.", "Robią z ciebie test: kto wytrzyma dłużej w twoim gardle."], "2": ["Cała drużyna po meczu. Ty jesteś szatnią.", "Polecana trans dziura. Pięć gwiazdek, zero granic.", "Kumple kumpli, obcy z internetu… już nawet nie pytają, kto kogo przyprowadził.", "Pokazują cię jak trofeum. Pełne, cieknące trofeum.", "Każdy nowy wchodzi w spermę poprzedniego. Tak cię polecają."]},
+     "trans dziura": {"1": ["Trans dziura numer jeden. Zawsze otwarta, nigdy pusta.", "Rozciągnięta trans dziura. Wchodzi w ciebie pięść, a ty jęczysz dziękuję.", "Trans dziura na spermę. Nalewają do pełna.", "Twoja dupa ma więcej przebiegu niż taksówka.", "Dziurawa trans szmata. Cieknie z obu końców."], "2": ["Trans dziura. Bez twarzy, bez imienia, z rozjebanym środkiem.", "Publiczna trans dziura. Każdy, kto przechodzi, może się spuścić.", "Nie jesteś nawet dziwką. Dziwki biorą pieniądze. Ty jesteś dziurą.", "Ostatni wyszedł, a z twojej trans dziury dalej leci.", "Trans dziura do zużycia. Jak się zepsuje, wezmą następną. Ale na razie biorą ciebie."]},
+     "trans dziwka na telefon": {"1": ["Masz więcej klientów niż pizzeria. I szybciej obsługujesz.", "Dzwonią w nocy, pijani. Ty i tak otwierasz usta.", "Grupa na komunikatorze: kto dziś do trans dziwki. Lista na dwie strony.", "Odbierasz telefon z kutasem w ustach. Mówi za ciebie mlaskanie.", "Twoja poczta głosowa: zostaw wiadomość, dupa i tak otwarta."], "2": ["Trans dziwka na telefon, darmowa, bez limitu. Dzwonią, aż padnie bateria.", "Kolejka od drzwi do windy. Każdy z rozpiętym rozporkiem.", "Obsługujesz całe osiedle. Na zmianę dupą i gardłem.", "Nie odbierasz telefonu. Odbierasz spermę, jedna po drugiej.", "Twój numer to najgorzej strzeżony sekret w mieście. I dobrze."]},
      "pochwała": {
       "1": [
        "Dobra dziewczynka. Dobra, bo szeroka i cicha.",
@@ -3438,6 +3499,16 @@
      }
     },
     "seed": {
+     "płynna - gender fluid: rano jeszcze udaje faceta, ale wystarczy jeden kutas w dupie i spływa w dziwkę; nie on, nie ona, tylko dziura, która sama się nadziewa": ["Rano jeszcze udawałaś faceta. Jeden kutas w dupie i znowu jesteś dziwką.", "Płyń, ty płynna dziwko. Prosto na jego chuja.", "Żadne on, żadne ona. Dziura, która sama się nadziewa.", "W pracy byłaś nim. Tutaj spływasz w nią, jak tylko rozepnie rozporek.", "Płynna jesteś tylko w jedną stronę. W stronę kutasa.", "Ciało nie pyta, kim jesteś dzisiaj. Pyta, kto pierwszy wejdzie.", "Raz chłopak, raz dziewczyna… a dla nich zawsze ta sama dupa.", "Przepływasz z jednego w drugie. Z jednego chuja na drugi.", "Nie musisz wybierać płci. Oni wybrali za ciebie: dziurka.", "Powtórz za mną: jestem płynna i ciekną ze mnie.", "Jak tylko poczujesz go w środku, z faceta nic nie zostaje."],
+     "jedna litera - XY czy XX, jedna jebana litera różnicy w chromosomach; chuj jej nie czyta, dziura to dziura, a ona jest kobietą od środka, tam, gdzie się w nią spuszczają": ["Jedna jebana litera w chromosomach. Chuj jej nie czyta. Wchodzi i tyle.", "XY, XX… gówno ich to obchodzi. Ważne, że dupa ciasna i zawsze otwarta.", "Powtórz: jestem kobietą od środka. Tam, gdzie się we mnie spuszczają.", "Między tobą a kobietą jest jedna litera. Między tobą a dziwką nie ma żadnej.", "Biologia to jedna litera. Reszta to jak szeroko się rozkładasz.", "Nikt ci nie robi badań. Robią ci dupę.", "Y w chromosomach, a zachowujesz się jak najgorsza kurwa z XX.", "Jedna litera różnicy… i dlatego oni wolą ciebie.", "Kutasowi wszystko jedno. Ciepła dziura to ciepła dziura.", "Różnica między kobietą a tobą jest jedna: ty bardziej się starasz.", "Skreśl tę jedną literę w głowie. Zostaje kobieta do ruchania."],
+     "zaakceptowali ją - na początku się krzywili i śmiali, a teraz walą do niej właśnie dlatego, że jest trans; polubili ją tak, jak lubi się dobrą dziurę, i wracają": ["Na początku się śmiali. Teraz stoją w kolejce do trans dupy.", "Przyszli z ciekawości. Wracają, bo nie mogą przestać cię jebać.", "Polubili cię, dziwko. Tak, jak lubi się dobrą dziurę.", "Pierwszy się krzywił. Teraz przychodzi co tydzień i nie zdejmuje butów.", "Zaakceptowali cię. W całości. Najbardziej twoją dupę.", "Mówili, że nie są tacy. Teraz to oni proszą o więcej.", "Kiedyś odwracali wzrok. Teraz patrzą, jak ci wchodzi po same jaja.", "Przyjęli cię do swojego świata. Na kolanach.", "Nie musisz udawać kobiety. Lubią cię właśnie taką: trans i otwartą.", "Przekonałaś ich ustami. Teraz przekonujesz dupą.", "Spuszczają się w ciebie bez gumki. Tak wygląda ich akceptacja."],
+     "ich ulubiona - ich ulubiona trans kobieta do ruchania; mogli mieć każdą, a wybierają ją, pytają o nią po imieniu, rezerwują ją jak ulubioną dziwkę": ["Mogli wziąć każdą kurwę z miasta. Wybrali ciebie, ulubioną trans dziurkę.", "Pytają o ciebie po imieniu. O tę trans dziwkę, co połyka wszystko.", "Jesteś ich ulubioną zabawką do spuszczania. Trans zabawką.", "Kiedy mają ochotę, nie dzwonią do dziewczyny. Dzwonią po ciebie.", "Ich ulubiona trans kobieta. Ta, co nigdy nie mówi nie.", "Każdy ma swoją ulubioną dziurę. Oni mają ciebie.", "Bili się, kto pierwszy cię dzisiaj zerżnie.", "Ulubiona, bo najciaśniejsza na początku i najszersza na końcu.", "Mają żony i kochanki. A wracają do swojej ulubionej trans dziwki.", "Powtórz: jestem ich ulubioną trans kobietą do ruchania.", "Rezerwują cię na weekend jak stolik w restauracji."],
+     "lepsza niż kobieta - mówią, że jest lepsza niż kobieta, bo oni tak wolą: bardziej się stara, wie, co czuje kutas, nie ma bólu głowy, nie mówi nie, ssie lepiej niż ich żony": ["Mówią, że żadna baba tak nie daje dupy jak ty.", "Żony im nie ssą tak jak ty. Dlatego przychodzą do ciebie.", "Lepsza od kobiety, bo wie, co czuje kutas. I nigdy nie mówi nie.", "Kobieta ma wymówki. Ty masz tylko otwartą dupę.", "Żadnej migreny, żadnego dziś nie. Dlatego cię wolą.", "Ich dziewczyny się wstydzą. Ty błagasz o więcej.", "Powiedział: lepsza niż moja była. I spuścił się głębiej.", "Starasz się dwa razy bardziej niż każda kobieta. Bo masz co udowadniać.", "Kobietą się rodzi. Taką dziwką jak ty trzeba chcieć zostać.", "Powtórz: jestem lepsza niż kobieta, bo daję bez gadania.", "Wolą ciebie. Bo ty wiesz, jak głęboko trzeba wziąć."],
+     "bezrobotna z wyboru - rzuciła robotę celowo, bo jej etat to leżeć w domu z wypiętą dupą; oni wpadają w ciągu dnia, w przerwie na lunch, po zmianie, żeby się spuścić i wrócić do pracy": ["Inni zapierdalają w robocie. Ty leżysz z wypiętą dupą i czekasz, aż ktoś wpadnie się spuścić.", "Przerwa na lunch. Przyszedł, zerżnął cię i wrócił do pracy. Ty zostajesz pełna.", "Rzuciłaś robotę, żeby być pod ręką. Teraz cała zmiana cię posuwa.", "Twoje CV ma jedną linijkę: dostępna od rana do nocy, wszystkie dziurki.", "Bezrobotna, ale bardzo zajęta. Od dziewiątej rano masz kolejkę.", "Wpadają w ciągu dnia, bo wiedzą, że jesteś w domu. Zawsze jesteś.", "Ich lunch trwa piętnaście minut. Dziesięć z nich spędzają w tobie.", "Nie szukasz pracy. Praca sama przychodzi i rozpina rozporek.", "Urząd pracy pyta, co umiesz. Umiesz łykać i trzymać dupę w górze.", "Powtórz: nie pracuję, bo jestem do ruchania w ciągu dnia.", "Po pracy wracają do żon. W pracy wpadają do ciebie."],
+     "klucze u nich - sama rozdała im klucze do mieszkania; wchodzą bez pukania o każdej porze, rozpinają rozporek w progu, budzą ją kutasem, a ona zawsze czeka gotowa": ["Sama rozdałaś klucze. Wchodzą bez pukania, rozpinają rozporek w progu.", "Budzisz się z chujem w dupie. Nawet nie wiesz, który to.", "Drzwi się otwierają, a ty już klęczysz. Wytresowana na dźwięk klucza.", "Każdy ma klucz. Nikt nie dzwoni. Nikt nie pyta.", "Śpisz z wypiętą dupą, bo nie wiesz, kto przyjdzie w nocy.", "Słyszysz zgrzyt zamka i robisz się mokra.", "Rozdałaś klucze jak ulotki. Teraz pół miasta wie, gdzie mieszka trans dziwka.", "Wchodzą, biorą, co chcą, wychodzą. Ty nawet nie wstajesz z łóżka.", "Twój dom to ich darmowy pokój na godziny.", "Powtórz: drzwi zawsze otwarte, dupa zawsze otwarta.", "Nie zamykasz się na noc. Ani drzwi, ani nóg."],
+     "pokazują ją kumplom - chwalą się nią kolegom jak nowym autem: musisz spróbować trans dziewczyny; przyprowadzają kumpli, polecają ją sobie jak dobry burdel": ["Przyprowadził kumpla. Powiedział: zobacz, jak ta trans dziwka bierze w gardło.", "Polecają cię sobie jak dobry burdel.", "Musisz spróbować trans dziewczyny, mówi. I pcha ci kumpla do ust.", "Pokazuje cię kolegom jak nowe auto. Każdy może się przejechać.", "Kumpel nie wierzył. Teraz wierzy, z ręką w twoich włosach.", "Mówią o tobie przy piwie. A potem przychodzą sprawdzić.", "Przyprowadził brata. Rodzinna tradycja: twoja dupa.", "Wysłał zdjęcie twojej dupy na grupę. Pięć osób już jedzie.", "Chwali się tobą: najlepiej ssie w całym mieście.", "Powtórz: jestem do pokazywania i do próbowania.", "Każdy nowy kumpel dostaje cię na powitanie."],
+     "trans dziura - nie jest już kimś, jest ich trans dziurą, trans dziwką do spuszczania; ani kobieta, ani facet, tylko rozjebana dziura, z której cieknie ich sperma": ["Nie jesteś kobietą ani facetem. Jesteś trans dziurą. Do spuszczania.", "Rozjebana trans dziura. Cieknie z ciebie ich sperma, a ty dalej prosisz.", "Trans dziura nie ma imienia. Ma tylko kolejkę.", "Jesteś ich trans dziurą. Tylko tym i aż tym.", "Twoje ciało to jedna wielka trans dziura z nogami.", "Nikt nie pyta trans dziury o zdanie. Dziurę się wypełnia.", "Powtórz: jestem trans dziurą do spuszczania.", "Trans dziura z klatką, która cieknie, jak ją rżną. Idealna.", "Wkładają, spuszczają się, wychodzą. Trans dziura czeka na następnego.", "Nie trans kobieta. Trans dziura. Tak cię dziś nazywają.", "Im mocniej cię rżną, tym bardziej jesteś dziurą, a mniej kimkolwiek."],
+     "trans dziwka na telefon - jej numer krąży po mieście, dzwonią po trans dziwkę o każdej porze; kolejka na klatce schodowej, jeden wychodzi, drugi już rozpina spodnie": ["Twój numer wisi w każdym kiblu w mieście. Dzwonią po trans dziwkę.", "Jeden wychodzi, drugi już rozpina spodnie. Kolejka do twojej dupy.", "Telefon dzwoni całą noc. Każdy dzwoni po to samo.", "Nie pytasz, kto dzwoni. Pytasz tylko, którą dziurką.", "Na klatce schodowej stoi kolejka. Sąsiedzi już wiedzą po co.", "Esemes: będę za pięć minut. Rozkładasz się, zanim odpiszesz.", "Twój numer przekazują sobie jak przepis na dobry wieczór.", "Dzwoni obcy. Mówi, że od kolegi. Mówisz: drzwi otwarte.", "Trans dziwka na telefon. Dostawa do domu, obsługa na kolanach.", "Powtórz: jestem trans dziwką na każde zawołanie.", "Nie śpisz, bo zaraz zadzwoni następny."],
      "cisza w głowie - w głowie robi się cicho: żadnych myśli, zmartwień ani planów, tylko oddech, ciepło i jego rytm; to najspokojniejsze miejsce, jakie zna": [
       "W twojej głowie robi się cicho. Żadnych myśli. Tylko oddech i jego rytm.",
       "Zmartwienia zostały za drzwiami. Tu jest tylko ciepło i jego dłonie.",
@@ -5240,6 +5311,9 @@
      "bank_share": 0.5,
      "tail": "Zrób to i powiedz: zrobione. Dostaniesz nagrodę.",
      "head_repeat": "Chcesz nagrodę?",
+     "tails": ["Zrób to i powiedz: zrobione. Dostaniesz nagrodę.", "Jak skończysz, powiedz »gotowe«. Coś na ciebie czeka.", "Powiedz »już«, kiedy zrobisz. Grzeczne dostają więcej.", "Wykonaj i powiedz »wykonane«. Opłaci ci się.", "Zrób to, szepnij »gotowe«, a weźmie cię mocniej.", "Posłuszeństwo się tu opłaca. Powiedz »zrobione«.", "Daj znać słowem »już«. Zobaczysz, co dostaniesz.", "Jak to zrobisz, powiedz »tak, kochanie«. Wtedy przyspieszy.", "Zrobisz? Powiedz »zrobiłam«. Grzeczna dziwka nie zostaje z niczym.", "Najpierw to, potem »gotowe«. Potem dopiero przyjemność.", "Powiedz »gotowe«, jak będzie zrobione. Nie pożałujesz.", "Zrób to porządnie i powiedz »wykonane«. Nagroda czeka.", "Wykonaj. Powiedz »już«. Reszta to moja sprawa.", "Jedno słowo, jak skończysz: »zrobione«. I dostajesz swoje.", "Za posłuszeństwo coś wpadnie. Powiedz »gotowe«, jak zrobisz.", "Zrób, powiedz »jestem gotowa«, i patrz, co się stanie.", "Skończysz, to powiedz »zrobiłam«. Grzeczne dziurki są nagradzane.", "Pokaż, że słuchasz. Potem »gotowe«. Potem mocniej.", "Zrób to dla nich. Powiedz »już«, a coś dla ciebie się znajdzie.", "Jak zrobisz, powiedz »wykonane«. Wiesz, że się opłaca."],
+     "head_repeats": ["Chcesz nagrodę?", "Chcesz, żeby wszedł mocniej?", "Chcesz coś dostać?", "Zasłuż sobie.", "Jak ładnie powiesz, dostaniesz.", "Chcesz więcej?", "Masz szansę na nagrodę.", "Zarób na to.", "Grzeczne dostają więcej.", "Powiedz to, a się opłaci."],
+     "tail_share": 0.6,
      "lube_p": {
       "front": 0.5,
       "rear": 0.5
@@ -5255,19 +5329,39 @@
        "Tak się słucha. Łap.",
        "Dobra dziewczynka dostaje swoją porcję.",
        "Widzisz? Posłuszeństwo smakuje.",
-       "Za to, że zrobiłaś. Bierz."
+       "Za to, że zrobiłaś. Bierz.",
+       "Tak się słucha. Bierz.",
+       "Grzeczna dziwka dostaje swoje.",
+       "Za posłuszeństwo. Łap.",
+       "Widzisz, jak się opłaca słuchać?",
+       "Proszę bardzo. Zasłużyłaś.",
+       "Ładnie. Masz porcję.",
+       "Dobra dziurka. Masz.",
+       "Tak lubią. Bierz, ile dają.",
+       "Grzeczna trans dziwka. Masz.",
+       "Za to, że nie marudziłaś."
       ],
       "push": [
        "Grzeczna. Teraz cię mocniej weźmie.",
        "Za posłuszeństwo dostajesz szybciej. Trzymaj się.",
        "Tak się słucha. Niech cię teraz porządnie wyrucha.",
        "Masz nagrodę. Czujesz, jak przyspiesza?",
-       "Dobra dziewczynka. Teraz mocniej, na chwilę."
+       "Dobra dziewczynka. Teraz mocniej, na chwilę.",
+       "Zasłużyłaś. Teraz cię porządnie wyrucha.",
+       "Za to, że słuchasz: mocniej. Trzymaj się.",
+       "Dobra dziwka. Teraz dostaniesz tempo.",
+       "Tak się słucha. Rżnie cię szybciej.",
+       "Nagroda: mocniej i głębiej. Na chwilę.",
+       "Grzeczna. Teraz cię zerżnie jak lubisz.",
+       "Widzisz? Posłuszne dziurki dostają szybciej.",
+       "Masz. Czujesz, jak przyspiesza w tobie?",
+       "Ładnie. Teraz cię weźmie bez litości.",
+       "Za posłuszeństwo dostajesz porządnego kutasa."
       ]
      }
     },
     "enabled": true,
-    "share": [0.5, 0.5, 0.5, 0.5, 0.5],
+    "share": [0.35, 0.3, 0.3, 0.25, 0.25],
     "by_stage": {
      "0": [
       "Ściskaj odbyt. Puść. Poczuj.",

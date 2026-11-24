@@ -397,7 +397,13 @@ class Controller:
             with self._lock:
                 self._last_heard = self.clock()
 
-    FOREIGN = re.compile(r"[\u0400-\u04ff]|[ěřůťďň]")
+    # Cyrillic, Czech letters, kana / CJK / hangul and the Turkish letters Polish has not ("はい。", "嗯", "음.",
+    # "Haydi şuymuş." - STT hallucinations on moans, 2026-11-24)
+    FOREIGN = re.compile(r"[\u0400-\u04ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]|[ěřůťďňışğ]")
+    # the STT prompt leaking into the transcript ("context: ###\n\n###")
+    PROMPT_LEAK = re.compile(r"^\s*(context\s*:|#{2,})", re.I)
+    # a moan or a filler and nothing else ("Mhm.", "Ach...", "Hm?", "Aha.") - half of his utterances on 2026-11-24
+    MOAN = re.compile(r"(m+h*m+|h+m+|m+|a+h*|o+h*|e+h*|u+h*|u+f+|a?ha|he|hę|hh+|ach+|ech+|och+|uch+|ała|aha+|ha(ha)*|e)")
     # English words that are not Polish words too ("on", "my", "i", "do" are)
     EN_WORDS = {"the", "you", "and", "is", "it", "that", "what", "this", "oh", "yeah", "fuck", "baby", "come", "god", "yes",
                 "good", "so", "me", "your", "i'm", "it's", "don't", "like", "want", "gonna", "right", "she", "her", "he",
@@ -417,7 +423,34 @@ class Controller:
             return False
         return sum(1 for w in words if w in self.EN_WORDS) >= max(2, len(words) // 2)
 
+    def is_moan(self, transcript):
+        """only a moan or a filler (at most three of them): he is enjoying it, not saying anything"""
+        words = re.findall(r"\w+", (transcript or "").lower())
+        return 0 < len(words) <= 3 and all(self.MOAN.fullmatch(w) for w in words)
+
+    def _moan_outcome(self, transcript):
+        """persona.moans: she answers only every n-th moan and not within min_gap_seconds of the last answer to one
+        (2026-11-24: 237 of 509 utterances were moans, each one answered - that is where her lines repeated)"""
+        cfg = self.persona_cfg.get("moans") or {}
+        if not cfg.get("enabled") or not self.is_moan(transcript) or self.mentions_safe_word(transcript):
+            return None
+        now = self.clock()
+        with self._lock:
+            self._last_heard = now
+            self._moans_heard = getattr(self, "_moans_heard", 0) + 1
+            last = getattr(self, "_moan_answered", -1e18)
+            if self._moans_heard >= int(cfg.get("every", 3)) and now - last >= float(cfg.get("min_gap_seconds", 20)):
+                self._moans_heard, self._moan_answered = 0, now
+                return None                        # this one she answers, as usual
+        o = Outcome("ignored", "a moan (she lets it be)")
+        self._log(transcript, o)
+        return o
+
     def _echo_outcome(self, transcript):
+        if self.PROMPT_LEAK.search(transcript or ""):
+            o = Outcome("ignored", "the STT prompt (hallucination)")
+            self._log(transcript, o)
+            return o
         if self.is_film_voice(transcript):
             o = Outcome("ignored", "the film's voice (not Polish)")
             self._log(transcript, o)
@@ -426,7 +459,29 @@ class Controller:
             o = Outcome("ignored", "her own voice (echo)")
             self._log(transcript, o)
             return o
+        moan = self._moan_outcome(transcript)
+        if moan is not None:
+            return moan
+        self._follow_him(transcript)
         return None
+
+    def _follow_him(self, transcript):
+        """narration.follow_him: when he says his own fantasy out loud ("przyszli w ciągu dnia poruchać", "jestem ich
+        trans dziewczyną"), the theme it belongs to leads her narration for follow_minutes (user, 2026-11-24)"""
+        cfg = self.persona_cfg["narration"]
+        rules = cfg.get("follow_him") or {}
+        if not rules.get("enabled"):
+            return
+        low = (transcript or "").lower()
+        for rule in rules.get("rules") or []:
+            if re.search(rule.get("match", "(?!)"), low):
+                names = {n.strip().lower() for n in rule.get("themes") or []}
+                full = [t for t in cfg["themes"] if t.split(" - ")[0].strip().lower() in names]
+                if full:
+                    with self._lock:
+                        self._followed = full
+                        self._followed_until = self.clock() + float(rules.get("minutes", 5)) * 60
+                return
 
     def handle(self, transcript: str) -> Outcome:
         gate = self._mic_gate(transcript)
@@ -674,6 +729,18 @@ class Controller:
 
     def _rewards_cfg(self):
         return self.persona_cfg.get("narration", {}).get("tasks", {}).get("rewards") or {}
+
+    def _reward_phrase(self, rewards, many, one):
+        """how she says the order pays: one of many wordings, not one of the last few (user, 2026-11-24: "zbyt często
+        brzmiało dokładnie tak samo"), and only tail_share of the time - the reward works without it too"""
+        options = [x for x in (rewards.get(many) or [rewards.get(one, "")]) if x]
+        if not options or self.rng.random() >= float(rewards.get("tail_share", 1.0)):
+            return ""
+        recent = getattr(self, "_reward_recent", [])
+        fresh = [o for o in options if o not in recent] or options
+        pick = self.rng.choice(fresh)
+        self._reward_recent = (recent + [pick])[-max(1, len(options) // 2):]
+        return pick
 
     MOUTH_WORDS = ("usta", "ust", "ssij", "ssać", "połyk", "łyk", "język", "twarz", "gardł", "buzi", "warg")
 
@@ -1181,6 +1248,10 @@ class Controller:
                 pick = reached
             allowed = pick or reached
             story = [t for t in self._refresh_storyline() if t in allowed and t not in self._themes_recent[-2:]]
+            followed = getattr(self, "_followed", None) if self.clock() < getattr(self, "_followed_until", 0) else None
+            if followed and self._story_rng.random() < float((cfg.get("follow_him") or {}).get("share", 0.7)):
+                # his own fantasy, said out loud: whatever stage the session is at
+                return [t for t in followed if t not in self._themes_recent[-1:]] or followed
             if story and self._story_rng.random() < float(cfg.get("storyline_share", 0.5)):
                 allowed = story                        # this film's scenario
         recent = self._themes_recent[-max(1, len(allowed) - 2):]
@@ -1947,9 +2018,10 @@ class Controller:
             order = spont or {"line": line, "done": []}
             if repeat_target(line):
                 # "Powtórz: ..." - the reward in front, so that the sentence to repeat stays exactly hers
-                line = " ".join(x for x in (rewards.get("head_repeat", ""), line) if x)
+                line = " ".join(x for x in (self._reward_phrase(rewards, "head_repeats", "head_repeat"), line) if x)
             else:
-                line = " ".join(x for x in (line, rewards.get("tail", "")) if x)   # he knows it pays, and which word
+                # he knows it pays, and which word
+                line = " ".join(x for x in (line, self._reward_phrase(rewards, "tails", "tail")) if x)
         with self._lock:
             if source == "task" and rewards.get("enabled") and self.language == "pl":
                 self._spont_task = {"line": order["line"], "done": list(order.get("done") or []),

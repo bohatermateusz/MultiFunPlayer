@@ -1,6 +1,7 @@
 """A refusal always says what to do: an order from the bank ("Wypnij pupę"), granted once he says he did it; a refusal
 without a demand gets an instructive line; a listed command needs no wake word ("ruchaj mnie mocniej")."""
 import os
+import re
 import sys
 import unittest
 
@@ -9,6 +10,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from test_manners import CFG, INTENTS as INTENTS_ALL, P, Server  # noqa: E402
 from test_persona import FakePani, turn  # noqa: E402
+from matcher import normalize  # noqa: E402
 
 TD = P["manners"]["task_demands"]
 
@@ -218,6 +220,7 @@ class OrdersInNarration(Server):
         n["tasks"]["enabled"] = True                             # (another test module switches them off in the shared config)
         n["tasks"]["rewards"]["enabled"] = True
         n["tasks"]["share"] = [1.0]                              # every line an order
+        n["tasks"]["rewards"]["tail_share"] = 1.0                # and every order says it pays
         self.c.persona.narrate = lambda *a, **k: "Linia."
         self.say("kochanie, jestem twoja", request="none")      # a session is on
         self.said.clear()
@@ -233,7 +236,7 @@ class OrdersInNarration(Server):
     def test_her_order_says_it_pays_and_is_remembered(self):
         rewards = self.c.persona_cfg["narration"]["tasks"]["rewards"]
         line = self.first_line()
-        self.assertTrue(line.endswith(rewards["tail"]), line)
+        self.assertTrue(any(line.endswith(t) for t in rewards["tails"]), line)
         self.assertIsNotNone(self.c._spont_task)
         self.assertIn(self.c._spont_task["line"], line)
         o = self.say("gotowe")
@@ -247,6 +250,16 @@ class OrdersInNarration(Server):
         bank = [t["line"] for v in TD["tasks"].values() for t in v]
         self.assertIn(self.c._spont_task["line"], bank)
         self.assertTrue(self.c._spont_task["done"])
+
+    def test_the_reward_is_not_said_the_same_way_twice_in_a_row(self):
+        tails = self.c.persona_cfg["narration"]["tasks"]["rewards"]["tails"]
+        said = []
+        for _ in range(8):
+            line = self.first_line()
+            said.append(next(t for t in tails if line.endswith(t)))
+            self.c._spont_task = None
+        self.assertTrue(all(a != b for a, b in zip(said, said[1:])), said)
+        self.assertGreater(len(set(said)), 4, said)
 
 
 class SessionFixes(Server):
@@ -294,7 +307,12 @@ class SessionFixes(Server):
         r = P["narration"]["tasks"]["rewards"]
         self.assertIn("zrobione", r["tail"])
         from controller import repeat_target
-        self.assertEqual(repeat_target(r["head_repeat"] + " Powtórz, głośno: jestem posłuszną sissi."), "jestem posłuszną sissi.")
+        for head in r["head_repeats"]:
+            self.assertEqual(repeat_target(head + " Powtórz, głośno: jestem posłuszną sissi."), "jestem posłuszną sissi.")
+        done = [normalize(w) for w in TD["done_words"]]
+        for tail in r["tails"]:                       # every wording names a word that really counts as done
+            self.assertTrue(any(re.search(r"\b" + re.escape(w) + r"\b", normalize(tail)) for w in done), tail)
+
 
 
 class CumAndAddress(Server):
@@ -714,3 +732,54 @@ class ModeC(Server):
         c = next(i for i in INTENTS_ALL if i.id == "mode_c")
         self.assertEqual(c.steps, [{"action": "{target}::Hismith::Mode::Set", "args": [14]}])
         self.assertIn("mode_c", P["gated"])
+
+
+class SeventhSession(Server):
+    """2026-11-24: half of his utterances were moans, each one answered (her lines repeated); STT hallucinations in
+    Japanese / Turkish / the prompt itself reached her; his own fantasy did not change her story"""
+
+    def test_moans_are_recognised_and_words_are_not(self):
+        for text in ("Mhm.", "Ach...", "Hm?", "Aha.", "Mhm, mhm.", "Eh...", "Mmm...", "A?", "Ooo...", "Hahaha."):
+            self.assertTrue(self.c.is_moan(text), text)
+        for text in ("Nie.", "Dziękuję.", "No.", "Jestem dziwką.", "kochanie", "OK.", "mhm, szybciej"):
+            self.assertFalse(self.c.is_moan(text), text)
+
+    def test_she_answers_only_some_moans(self):
+        answered = 0
+        for _ in range(9):
+            self.clock.t += 10
+            o = self.say("Mhm.", request="none")
+            answered += o.detail != "a moan (she lets it be)"
+        self.assertLessEqual(answered, 3)
+        self.assertGreaterEqual(answered, 1)
+
+    def test_foreign_hallucinations_and_the_prompt_are_ignored(self):
+        for text in ("はい。", "ああ、ああ、ああ。", "嗯", "음.", "Haydi şuymuş.", "context: ###\n\n###"):
+            o = self.say(text, request="none")
+            self.assertEqual(o.status, "ignored", text)
+        self.assertFalse(self.c.is_film_voice("Jestem w trans dziewczyną."))
+
+    def test_his_fantasy_leads_the_story(self):
+        import copy
+        self.c.persona_cfg = copy.deepcopy(P)
+        cfg = self.c.persona_cfg["narration"]
+        self.say("W ciągu dnia jesteś bezrobotny, więc przyszli sobie poruchać.", request="none")
+        picks = []
+        for _ in range(30):
+            themes = self.c._narration_themes(cfg, stage=4)
+            picks.append(self.c.rng.choice(themes).split(" - ")[0])
+            self.c._themes_recent.append(next(t for t in cfg["themes"] if t.startswith(picks[-1] + " - ")))
+        followed = sum(p in ("bezrobotna z wyboru", "klucze u nich") for p in picks)
+        self.assertGreater(followed, 12, picks)
+        self.clock.t += 6 * 60                                    # five minutes later the story is hers again
+        later = [self.c.rng.choice(self.c._narration_themes(cfg, stage=4)).split(" - ")[0] for _ in range(20)]
+        self.assertLess(sum(p in ("bezrobotna z wyboru", "klucze u nich") for p in later), 10, later)
+
+    def test_new_themes_have_seeds_at_every_level(self):
+        n = P["narration"]
+        for name in ("płynna", "jedna litera", "zaakceptowali ją", "ich ulubiona", "lepsza niż kobieta", "bezrobotna z wyboru",
+                     "klucze u nich", "pokazują ją kumplom", "trans dziura", "trans dziwka na telefon"):
+            theme = next(t for t in n["themes"] if t.startswith(name + " - "))
+            self.assertGreaterEqual(len(n["pool"]["seed"][theme]), 10, name)
+            self.assertTrue(all(len(n["pool"]["seed_up"][name][k]) >= 5 for k in ("1", "2")), name)
+            self.assertTrue(any(name in v for v in n["theme_stages"].values()), name)
