@@ -284,6 +284,23 @@ text-to-speech, voice `sage`, Polish, firm) and the things you ask for go throug
   maszynę", "maszyna do przodu", "maszyna do tyłu". The S2's map rows move between the
   rear scripts (rear_speed / rear_width / rear_depth on R1 / L1 / R0) and the front ones (suck_speed / suck_width /
   suck_depth on A1 / L2 / R2), and the S2 takes that side's role - the film keeps playing.
+* **Countdown** (`countdown.py`): "odlicz 45 minut" (digits or words, "godzinę i kwadrans", "pół godziny"), with or
+  without the wake word, in every mode; "ile zostało" tells the time left, "anuluj odliczanie" stops it. When it runs
+  out she says it twice, REMINDER_GAP (5 minutes) apart ("... Już możesz wąchać, skarbie."), each with a beep, by the tool's
+  own voice (agents mode too). Its lines are kind "alarm" (speech.ALARM): they cut the line that plays, go before what
+  waits, are never dropped, survive interrupt() and cut_previous; narration / nudges / scene lines keep quiet around
+  them (countdown.QUIET_SECONDS). Her own "Odliczam ..." / "Odliczanie ruszyło ..."
+  heard back by the microphone never restarts it.
+* **Both Lube Launchers (PiuPiu) to one side**: MFP has a PIUPIU row with BOTH → FRONT (mouth), BOTH → REAR
+  (from behind), SWAP and DEFAULT, and the actions Hismith::LaunchersSide::Set (front / rear / default / swapped) and
+  ::Swap for a key or the voice: "dwa chuje do buzi", "dwa chuje do dupy", "zamień chuje", "dwa chuje normalnie"
+  (and more words: pały, kutasy, fiuty, piu piu, "oba do ust", "chuje na odwrót", "chuje jak było" - see commands.json).
+  Only the launchers' roles change (every shot for a side fires that side's launchers); DEFAULT gives each one back
+  the side the engine names it by its MAC address, SWAP the other one (both front <-> both rear when both are on one side).
+  A launcher's side also decides which shot script it follows: front = A0 (`<film>.valve.funscript`), rear = V1
+  (`<film>.pump.funscript`), setting `LauncherSideAxes`. MFP moves (or makes) its Spray map row on connect, on every
+  switch and when a role is changed by hand, so "dwa chuje do buzi" makes both launchers follow the front shots.
+  Like the machine switch it is his alone: neither gated nor never_gated.
 * **A paused film silences her**: no narration or nudges while MFP says the film is paused; the line she is saying
   is cut when it pauses. Her answers to him still come.
 * **The film's voice is not his**: an English transcript (or a Czech / Cyrillic garble of one) in a Polish session is

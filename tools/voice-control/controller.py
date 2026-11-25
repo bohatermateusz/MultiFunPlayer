@@ -12,6 +12,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 
+import countdown
 from lines import similar
 from matcher import Match, _sim, match, normalize, phrase_score
 
@@ -243,6 +244,10 @@ class Controller:
         self._teased_last = False         # the last grant was a last-second refusal (never twice in a row)
         self._retry = set()               # requests that were refused at the last second: the next ask is likelier
         self._program = None              # her running program (e.g. a random mode every 3 minutes), see tick()
+        self._countdown_end = None        # "odlicz 45 minut": when it runs out (self.clock()), see countdown_tick()
+        self._countdown_reminders = []    # [(at, line)] the reminders still to say after it ran out
+        self._countdown_quiet = -1e9      # until then no narration / nudge / scene line (they must not cover it)
+        self.on_countdown = None          # on_countdown("start" | "end") - the tool beeps
         self._narration_due = 0.0         # when her next unprompted line is due (0 = not drawn yet)
         self._pause_from = -1e9           # when her last unprompted line (bank, task, video) was said ...
         self._pause_until = 0.0           # ... and the pause after it (narration.min_gap_seconds), before any other one
@@ -325,12 +330,17 @@ class Controller:
             self.on_language(lang)
         return True
 
-    def say_now(self, line):
-        """a line of hers outside any turn (a confirmation after a key): spoken, remembered, logged"""
+    def say_now(self, line, always_voice=False, kind=None):
+        """a line of hers outside any turn (a confirmation after a key): spoken, remembered, logged. always_voice: spoken
+        by the tool's own voice even in agents mode (the end of his countdown must not be lost)"""
         with self._lock:
             stage = self.stage()
             tone, _ = self._tone_now
             outcome = Outcome("talk", "key", "", 0.0, "key", {"say": line, "stage": stage, "voice": stage + (5 if tone == "ostry" else 0)})
+            if always_voice:
+                outcome.extra["always_voice"] = True
+            if kind:
+                outcome.extra["kind"] = kind
             self._history.append(("assistant", line))
             self._window_until = self.clock() + float(self.persona_cfg["reply_window"])   # he may answer without the wake word
             self._last_line = self.clock()
@@ -923,6 +933,10 @@ class Controller:
         done = list((self._task or {}).get("done") or []) + list((self._spont_task or {}).get("done") or [])
         if done and self._says_any(transcript, done, 0.8):
             return False
+        # his countdown order right after her "Odliczam 5 minut" ("odlicz 2 minuty", "anuluj odliczanie") is his; her own
+        # words from the speaker ("Odliczam ...", "Odliczanie zatrzymane") stay an echo
+        if countdown.parse(transcript) and not countdown.her_words(transcript):
+            return False
         now = self.clock()
         for at, line in list(self._her_spoken):
             if now - at > window:
@@ -1203,7 +1217,7 @@ class Controller:
         what is happening, at once, outside the narration gap - but never over her own voice, right after the user
         spoke or within scene.event_gap (a cum: cum_gap) of her last line. Only pool lines (they may be
         pre-synthesized): a live model call would come too late. -> the line, or None."""
-        if self.film_paused():
+        if self.film_paused() or self.countdown_speaking():
             return None
         cfg = self._scene_cfg()
         ncfg = self.persona_cfg.get("narration", {})
@@ -1702,7 +1716,7 @@ class Controller:
             self._remember_said(line)      # pool lines are recorded by the pool itself
         if line:
             self.note_spoken(line)
-        if line and (self.speak or self.speak_ex) and not self.external_voice:
+        if line and (self.speak or self.speak_ex) and (not self.external_voice or outcome.extra.get("always_voice")):
             extra = outcome.extra
             if "kind" not in extra:
                 extra["kind"] = self._kind_of(line, extra)
@@ -2062,8 +2076,8 @@ class Controller:
         """Called about once a second by the main loop. While a session is on she comments at random moments, whether
         the user talks or not: explicit, degrading, on a rotating theme; the gap is drawn from narration.gap_seconds
         by stage. Never while she is already speaking. -> the line, or None."""
-        if self.film_paused():
-            return None                          # the film stopped: she stops too
+        if self.film_paused() or self.countdown_speaking():
+            return None                          # the film stopped: she stops too (and nothing covers the countdown)
         cfg = self.persona_cfg["narration"]
         if not self.persona_active() or not cfg.get("enabled") or self.busy() or not cfg.get("themes"):
             return None
@@ -2180,8 +2194,8 @@ class Controller:
     def idle_nudge(self):
         """Called about once a second by the main loop. When a session is on and the user has been silent for
         idle_prompt_seconds, she says something herself (no commands). -> the line spoken, or None."""
-        if self.film_paused():
-            return None                          # the film stopped: she stops too
+        if self.film_paused() or self.countdown_speaking():
+            return None                          # the film stopped: she stops too (and nothing covers the countdown)
         ini = self.persona_cfg["initiative"]
         if not self.persona_active() or not ini.get("enabled", True) or self.busy() or self.listen_only:
             return None                          # (listening only: you are meant to be quiet, no "say something")
@@ -2727,6 +2741,75 @@ class Controller:
         if reason != "start" and self.session_mood:
             print(f"  mood ({reason}): {self.session_mood}")
 
+    def _countdown(self, transcript, now):
+        """his countdown, with or without the wake word (under the lock) -> Outcome or None. "ile zostało" without a
+        running countdown is talk for her, not a command."""
+        order = countdown.parse(transcript)
+        if order is None or countdown.her_words(transcript):
+            return None                                      # "Odliczam 45 minut" is her line heard back, never his order
+        kind, seconds = order
+        en = self.language == "en"
+        running = self._countdown_end is not None
+        if kind == "start":
+            self._countdown_end, self._countdown_reminders = now + seconds, []
+            line = f"All right, sweetheart. The countdown has started: {countdown.spoken(seconds, 'en')}." if en else \
+                f"Dobrze, skarbie. Odliczanie ruszyło: {countdown.spoken(seconds)}."
+        elif kind == "query":
+            if not running:
+                return None
+            left = self._countdown_end - now
+            line = f"{countdown.spoken(left, 'en')} left, sweetheart." if en else \
+                f"Jeszcze {countdown.spoken(left)}, skarbie."
+        else:
+            self._countdown_end, self._countdown_reminders = None, []
+            if running:
+                line = "Countdown stopped." if en else "Odliczanie zatrzymane, skarbie."
+            else:
+                line = "I am not counting anything, sweetheart." if en else "Nic nie odliczam, skarbie."
+        stage = self.stage()
+        self._history.append(("assistant", line))
+        self._window_until = now + float(self.persona_cfg["reply_window"])
+        self._last_line = now
+        self._countdown_quiet = now + countdown.QUIET_SECONDS
+        if kind == "start" and self.on_countdown:
+            try:
+                self.on_countdown("start")
+            except Exception:
+                pass
+        return Outcome("executed", f"countdown {kind}" + (f" {seconds} s" if seconds else ""), "countdown", 1.0, "fast",
+                       {"say": line, "stage": stage, "voice": stage + (5 if self._tone_now[0] == "ostry" else 0),
+                        "kind": "alarm", "always_voice": True})
+
+    def countdown_left(self):
+        """seconds left of his countdown, or None"""
+        with self._lock:
+            return None if self._countdown_end is None else max(0.0, self._countdown_end - self.clock())
+
+    def countdown_speaking(self):
+        """a countdown line was just said (started / over / the reminder): her other lines keep quiet around it"""
+        return self.clock() < self._countdown_quiet
+
+    def countdown_tick(self):
+        """called about once a second: when his countdown has run out she tells him, and once more a few seconds later
+        (countdown.REMINDER_GAP, 5 minutes) - twice in all. -> True when a line was said"""
+        with self._lock:
+            now = self.clock()
+            if self._countdown_end is not None and now >= self._countdown_end:
+                self._countdown_end = None
+                lines = countdown.DONE_LINES["en" if self.language == "en" else "pl"]
+                self._countdown_reminders = [(now + i * countdown.REMINDER_GAP, line) for i, line in enumerate(lines)]
+            if not self._countdown_reminders or now < self._countdown_reminders[0][0]:
+                return False
+            _, line = self._countdown_reminders.pop(0)
+            self._countdown_quiet = now + countdown.QUIET_SECONDS
+        if self.on_countdown:
+            try:
+                self.on_countdown("end")
+            except Exception:
+                pass
+        self.say_now(line, always_voice=True, kind="alarm")
+        return True
+
     def tick(self):
         """Called about once a second by the main loop: runs her program when its time has come. A hold ("utrzymaj to")
         makes it wait, the safe word ends it. -> True when a step ran."""
@@ -2927,6 +3010,9 @@ class Controller:
         safe = self._safe_word_first(transcript)
         if safe is not None:
             return self._run_match(safe, now)                # "trąbka ..." stops, whatever follows
+        timer = self._countdown(transcript, now)
+        if timer is not None:
+            return timer                                     # "odlicz 45 minut", "ile zostało", "anuluj odliczanie"
         reward = self._spontaneous_order_done(transcript, now)
         if reward is not None:
             return reward                                    # "gotowe" after her order: the reward

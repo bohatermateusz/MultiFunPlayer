@@ -32,6 +32,9 @@ def _with_meta(provider):
 # what is kept when too many lines wait: her narration (the bank, the video, her orders) first, then her answers,
 # a nudge last. Nothing waiting is dropped otherwise, and the order is the order they came in.
 PRIORITY = {"narration": 3, "task": 3, "affirmation": 3, "aftercare": 3, "answer": 2, "nudge": 1}
+# his countdown (started / over): nothing covers it - it cuts the line that plays, goes before everything that waits,
+# is never dropped, and neither interrupt() nor a new line (cut_previous) cuts it
+ALARM = 10
 
 
 class Voice:
@@ -51,6 +54,7 @@ class Voice:
         self._stop = False
         self._thread = None
         self._pending = []                  # [(priority, target, args)]
+        self._current = 0                   # the priority of the line that plays now
         self._qlock = threading.Lock()
         self.last_provider = None
         self.dropped = 0
@@ -64,17 +68,32 @@ class Voice:
             target, args = (self._run_stream, (stream, line, stage, meta))
         else:
             target, args = (self._run_pcm, (pcm,)) if pcm is not None else (self._run, (line, stage, meta))
-        prio = PRIORITY.get((meta or {}).get("kind", "answer"), 3)
+        kind = (meta or {}).get("kind", "answer")
+        prio = ALARM if kind == "alarm" else PRIORITY.get(kind, 3)
         previous = None
         with self._qlock:
-            if self.cut_previous:
+            playing = self._thread is not None and self._thread.is_alive()
+            if prio >= ALARM:
+                # before every line that waits (after the alarms already waiting); the line that plays is cut
+                self._pending = [x for x in self._pending if x[0] >= ALARM] + [(prio, target, args)]
+                if playing:
+                    if self._current < ALARM:
+                        self._stop = True
+                    return
+            elif self.cut_previous and (self._current >= ALARM and playing or any(x[0] >= ALARM for x in self._pending)):
+                self._pending.append((prio, target, args))       # an alarm is on: the new line waits for it
+                return
+            elif self.cut_previous:
                 self._pending = []
                 self._stop = True
                 previous = self._thread
             else:
                 self._pending.append((prio, target, args))
                 while len(self._pending) > self.max_pending:
-                    i = min(range(len(self._pending)), key=lambda k: (self._pending[k][0], -k))
+                    droppable = [k for k in range(len(self._pending)) if self._pending[k][0] < ALARM]
+                    if not droppable:
+                        break                                    # the countdown's lines are never dropped
+                    i = min(droppable, key=lambda k: (self._pending[k][0], -k))
                     self._pending.pop(i)
                     self.dropped += 1
                 if self._thread is not None and self._thread.is_alive():
@@ -82,7 +101,7 @@ class Voice:
         if previous is not None:
             previous.join(2.0)
         with self._qlock:
-            if self.cut_previous:
+            if self.cut_previous and prio < ALARM:
                 self._pending = [(prio, target, args)]
             self._stop = False
             self._thread = threading.Thread(target=self._worker, daemon=True)
@@ -93,7 +112,7 @@ class Voice:
             with self._qlock:
                 if not self._pending:
                     return
-                _, target, args = self._pending.pop(0)          # first come, first spoken
+                self._current, target, args = self._pending.pop(0)   # first come, first spoken
                 self._stop = False
             target(*args)
 
@@ -101,10 +120,11 @@ class Voice:
         return (self._thread is not None and self._thread.is_alive()) or bool(self._pending)
 
     def interrupt(self):
-        """cut her off at once (the safe word, or your voice when barge-in is on) and drop what was waiting"""
+        """cut her off at once (the safe word, or your voice when barge-in is on) and drop what was waiting - except
+        the countdown's lines (ALARM), which are said anyway"""
         with self._qlock:
-            self._pending = []
-            if self._thread is not None and self._thread.is_alive():
+            self._pending = [x for x in self._pending if x[0] >= ALARM]
+            if self._thread is not None and self._thread.is_alive() and self._current < ALARM:
                 self._stop = True
 
     def wait(self, timeout=5.0):

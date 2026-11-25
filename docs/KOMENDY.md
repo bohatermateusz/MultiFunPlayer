@@ -121,6 +121,20 @@ wybiera z kontekstu, a gdy nie wie - tę stronę, której używaliście ostatnio
 
 Co 10 minut zmienia się głos - nowa Pani przejmuje Cię kwestią w stylu "Teraz ja się tobą zajmę, misiaczku."
 
+## Odliczanie (minutnik)
+
+Działa z „kochanie” i bez, w każdym trybie (także bez Pani i w trybie agents).
+
+* „odlicz 45 minut”, „odliczaj czterdzieści pięć minut”, „ustaw minutnik na godzinę i kwadrans”, „odlicz pół godziny”,
+  „nastaw timer na 20 minut” -> sygnał i ona: „Dobrze, skarbie. Odliczanie ruszyło: 45 minut.” Nowe odliczanie
+  zastępuje poprzednie.
+* „ile zostało” / „ile jeszcze” (gdy coś odlicza) -> „Jeszcze 15 minut, skarbie.”
+* „anuluj odliczanie” / „zatrzymaj minutnik” -> „Odliczanie zatrzymane, skarbie.”
+* Na koniec dwa razy, przypomnienie 5 minut po pierwszym, każdy z sygnałem: **„Skarbie, odliczanie się skończyło. Już możesz wąchać,
+  skarbie.”** i **„Przypominam, skarbie: czas minął. Już możesz wąchać, skarbie.”**
+* Nic tego nie zagłusza: komunikat odliczania ucina bieżącą narrację, idzie przed wszystkim, co czeka, nie przerywa
+  go pauza filmu ani Twój głos, a przez ~10 s wokół niego Pani nie komentuje filmu.
+
 ## F7: rozmowa bez przerw
 
 Trzy tryby rozmowy, F7 przełącza w locie (Pani potwierdza): **klasyczny** - jak dotąd (nagranie, rozpoznanie, odpowiedź, głos:

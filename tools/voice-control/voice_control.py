@@ -709,6 +709,20 @@ def main():
         except ImportError:
             print("pynput is not installed: no keyboard shortcuts")
 
+    def on_countdown(event):
+        # a sound of its own, whatever listen.sounds says: the countdown started / is over (said twice, so twice)
+        threading.Thread(target=play_tone, args=("confirm",), daemon=True).start()
+    controller.on_countdown = on_countdown
+
+    def countdown_watch():
+        while True:                              # his countdown ("odlicz 45 minut"), in every mode, with or without her persona
+            time.sleep(1.0)
+            try:
+                controller.countdown_tick()
+            except Exception:
+                pass
+    threading.Thread(target=countdown_watch, daemon=True).start()
+
     if always:
         print(f"Listening continuously. Say \"{', '.join(wake.get('words', []))}\" and a command. "
               f"{'DRY RUN. ' if args.dry_run else ''}Ctrl+C to quit.")
