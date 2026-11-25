@@ -39,13 +39,15 @@ Intiface Central: it is the stock engine (no S2 / Lube Launcher fork support) an
 ## Device indices and roles
 
 The engine keeps `~/buttplug-engine/user-device-config.json`, so the indices stay the same across
-restarts and the MultiFunPlayer map rows and device roles (bound by name + index) keep working:
+restarts and the MultiFunPlayer map rows and device roles (bound by name + index) keep working.
+MultiFunPlayer takes the side from the engine's display name (a word "Front" or "Rear"), i.e. by MAC address.
+To swap two devices, stop the engine and swap their `display_name` and `index` in that file (as root):
 
 | Device | Address | Index | Role in MultiFunPlayer |
 |---|---|---|---|
-| Lube Launcher (old PiuPiu) | `5A:48:69:61:BB:A8` | 0 | Front (mouth / face) |
-| Lube Launcher (new PiuPiu) | `5A:48:69:C2:6A:45` | 1 | Rear (inside) |
-| HISMITH S2 | `5A:48:68:F9:CC:98` | 2 | Rear |
+| Lube Launcher (old PiuPiu) | `5A:48:69:61:BB:A8` | 0 | Front (mouth / face), display name "PiuPiu Front" |
+| Lube Launcher (new PiuPiu) | `5A:48:69:C2:6A:45` | 1 | Rear (inside), display name "PiuPiu Rear" |
+| HISMITH S2 | `5A:48:68:F9:CC:98` | 2 | Rear, display name "Hismith S2 Rear" |
 | Lovense Lush | | 3 | Front |
 
 ## Troubleshooting
