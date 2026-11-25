@@ -463,6 +463,37 @@
                         ToolTip="Move the S2 between the rear and the front while the film plays: its rows take the other side's scripts (rear_* on R1/L1/R0 &lt;-&gt; suck_* on A1/L2/R2) and the device takes that side's role. Shortcut / voice: Hismith::MachineSide::Toggle"/>
             </StackPanel>
 
+            <WrapPanel Margin="0 0 0 12"
+                       Orientation="Horizontal"
+                       Visibility="{Binding HasLauncherSideSwitch, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <TextBlock Margin="0 0 15 6"
+                           VerticalAlignment="Center"
+                           FontWeight="Bold"
+                           Text="PIUPIU"
+                           Typography.Capitals="AllSmallCaps"/>
+                <Button Margin="0 0 6 6"
+                        Style="{StaticResource MaterialDesignOutlinedButton}"
+                        Click="{s:Action SetLaunchersFront}"
+                        Content="BOTH → FRONT (mouth)"
+                        ToolTip="Both Lube Launchers serve the front: every front shot fires both, the rear has none. Voice: 'dwa chuje do buzi'. Shortcut: Hismith::LaunchersSide::Set front"/>
+                <Button Margin="0 0 6 6"
+                        Style="{StaticResource MaterialDesignOutlinedButton}"
+                        Click="{s:Action SetLaunchersRear}"
+                        Content="BOTH → REAR (from behind)"
+                        ToolTip="Both Lube Launchers serve the rear: every rear shot fires both, the front has none. Voice: 'dwa chuje do dupy'. Shortcut: Hismith::LaunchersSide::Set rear"/>
+                <Button Margin="0 0 6 6"
+                        Style="{StaticResource MaterialDesignOutlinedButton}"
+                        Click="{s:Action SwapLaunchers}"
+                        Content="SWAP ⇄"
+                        ToolTip="Each Lube Launcher to the other side (default &lt;-&gt; swapped, both front &lt;-&gt; both rear). Voice: 'zamień chuje'. Shortcut: Hismith::LaunchersSide::Swap"/>
+                <Button Margin="0 0 12 6"
+                        Style="{StaticResource MaterialDesignOutlinedButton}"
+                        Click="{s:Action SetLaunchersDefault}"
+                        Content="DEFAULT"
+                        ToolTip="Each Lube Launcher back to the side the engine names it by its MAC address (PiuPiu Front / PiuPiu Rear). Voice: 'dwa chuje normalnie'. Shortcut: Hismith::LaunchersSide::Set default"/>
+                <TextBlock Margin="0 0 0 6" VerticalAlignment="Center" Opacity="0.7" Text="{Binding LauncherSideStatus}"/>
+            </WrapPanel>
+
             <StackPanel Margin="0 0 0 12"
                         Visibility="{Binding HasDeviceRoles, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <TextBlock Margin="0 0 0 4"

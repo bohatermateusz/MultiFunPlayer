@@ -743,6 +743,7 @@ internal sealed partial class ButtplugOutputTarget
         s.RegisterAction($"{Identifier}::Hismith::Cooldown", HismithCooldown);
         RegisterHismithSideActions(s);
         RegisterMachineSideActions(s);
+        RegisterLauncherSideActions(s);
         s.RegisterAction($"{Identifier}::Hismith::Speed::Faster", HismithFaster);
         s.RegisterAction($"{Identifier}::Hismith::Speed::Slower", HismithSlower);
         s.RegisterAction($"{Identifier}::Hismith::Depth::Deeper", HismithDeeper);
@@ -771,6 +772,7 @@ internal sealed partial class ButtplugOutputTarget
         s.UnregisterAction($"{Identifier}::Hismith::LubeLauncher::FireMany");
         UnregisterHismithSideActions(s);
         UnregisterMachineSideActions(s);
+        UnregisterLauncherSideActions(s);
     }
 
     private void SaveHismithModeSettings(JObject settings)
@@ -782,6 +784,7 @@ internal sealed partial class ButtplugOutputTarget
         settings[nameof(HismithCooldownSeconds)] = HismithCooldownSeconds;
         SaveHismithSideSettings(settings);
         SaveMachineSideSettings(settings);
+        SaveLauncherSideSettings(settings);
     }
 
     private void LoadHismithModeSettings(JObject settings)
@@ -799,6 +802,7 @@ internal sealed partial class ButtplugOutputTarget
             HismithCooldownSeconds = cooldown;
         LoadHismithSideSettings(settings);
         LoadMachineSideSettings(settings);
+        LoadLauncherSideSettings(settings);
     }
 
     // Cooldown ("tryb uspokajania"): over HismithCooldownSeconds (default 5 min) every side winds down smoothly from

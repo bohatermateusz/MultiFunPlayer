@@ -606,6 +606,24 @@ class FourthSession(Server):
         o = self.say("kochanie, zamień maszynę")
         self.assertEqual(o.intent, "machine_toggle")
 
+    def test_both_launchers_to_one_side(self):
+        for text, intent, side in (("kochanie, dwa chuje do buzi", "launchers_front", "front"),
+                                   ("kochanie, dwa chuje do dupy", "launchers_rear", "rear"),
+                                   ("kochanie, dwa chuje normalnie", "launchers_default", "default")):
+            self.clock.t += 5
+            o = self.say(text)
+            self.assertEqual((o.status, o.intent), ("executed", intent), text)
+            self.assertEqual(self.runs[-1], [{"action": "{target}::Hismith::LaunchersSide::Set", "args": [side]}])
+        for text in ("kochanie, zamień chuje", "kochanie, chuje na odwrót", "kochanie, zamień piu piu"):
+            self.clock.t += 10
+            o = self.say(text)
+            self.assertEqual((o.status, o.intent), ("executed", "launchers_swap"), text)
+            self.assertEqual(self.runs[-1], [{"action": "{target}::Hismith::LaunchersSide::Swap", "args": []}])
+        for text, intent in (("kochanie, dwie pały do ust", "launchers_front"), ("kochanie, oba od tyłu", "launchers_rear"),
+                             ("kochanie, piu piu do przodu", "launchers_front"), ("kochanie, chuje jak było", "launchers_default")):
+            self.clock.t += 10
+            self.assertEqual(self.say(text).intent, intent, text)
+
     def test_the_new_lines_are_in_the_bank(self):
         seed = " | ".join(x for v in P["narration"]["pool"]["seed"].values() for x in v)
         for needle in ("Już nie masz chuja", "Masz cycki i piękne nogi", "Oni się nigdy nie zaspokoją",

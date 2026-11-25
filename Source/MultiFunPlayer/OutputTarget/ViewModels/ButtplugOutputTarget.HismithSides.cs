@@ -165,6 +165,8 @@ internal sealed partial class ButtplugOutputTarget
 
         _deviceRoles[row.Key] = role;
         Logger.Info("Device \"{0}\" serves the {1} side", row.Label, role);
+        if (AvailableDevices.ToList().FirstOrDefault(d => string.Equals(DeviceKey(d), row.Key, StringComparison.OrdinalIgnoreCase)) is { } device)
+            SyncLauncherScript(device);
         _forceResend = true;
         NotifyOfPropertyChange(nameof(HismithModeStatus));
     }

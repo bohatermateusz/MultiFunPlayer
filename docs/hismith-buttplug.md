@@ -59,6 +59,10 @@ reconnect the row may not match the machine until you touch it again.
 
 ## Lube Launcher (PiuPiu)
 
+**Two launchers (2026-11-25):** each one's side (by MAC: `PiuPiu Front` / `PiuPiu Rear`, or the PIUPIU row:
+BOTH → FRONT, BOTH → REAR, SWAP, DEFAULT) decides the shot script it follows: front = `A0` (`.valve`), rear = `V1`
+(`.pump`). The Spray map rows are moved or made automatically; do not map the launchers by hand.
+
 With the Buttplug fork, the Hismith Lube Launcher shows up as a `Position/0` actuator described
 "Spray (0 = off, any value above 0 = squirt)". (The `Spray` actuator type is not offered to
 spec v3 clients such as this one, because Buttplug.Net rejects a device that has an unknown

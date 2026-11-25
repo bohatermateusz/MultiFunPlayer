@@ -16,6 +16,7 @@ VIEWMODELS = [
     os.path.join(MFP, "OutputTarget", "ViewModels", "ButtplugOutputTarget.cs"),
     os.path.join(MFP, "OutputTarget", "ViewModels", "ButtplugOutputTarget.HismithModes.cs"),
     os.path.join(MFP, "OutputTarget", "ViewModels", "ButtplugOutputTarget.MachineSide.cs"),
+    os.path.join(MFP, "OutputTarget", "ViewModels", "ButtplugOutputTarget.LauncherSide.cs"),
     os.path.join(MFP, "UI", "Controls", "ViewModels", "ScriptViewModel.cs"),
 ]
 TARGET = "Buttplug.io/0"

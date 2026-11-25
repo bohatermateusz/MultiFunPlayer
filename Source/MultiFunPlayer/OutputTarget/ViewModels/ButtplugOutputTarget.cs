@@ -655,6 +655,7 @@ internal sealed partial class ButtplugOutputTarget : AsyncAbstractOutputTarget
             DeviceSettings.Refresh();
             NotifyOfPropertyChange(nameof(HasHismithControls));
             NotifyOfPropertyChange(nameof(HasLubeLauncherControls));
+            NotifyLauncherSideChanged();
             RefreshDeviceRoles();
         };
 
@@ -700,6 +701,7 @@ internal sealed partial class ButtplugOutputTarget : AsyncAbstractOutputTarget
 
             RebindByName(device);
             AvailableDevices.Add(device);
+            SyncLauncherScript(device);      // a Lube Launcher follows the shot script of its side (front / rear)
             NotifyOfPropertyChange(nameof(HasMachineSideSwitch));
             NotifyOfPropertyChange(nameof(MachineSideLabel));
 
@@ -880,6 +882,8 @@ internal sealed partial class ButtplugOutputTarget : AsyncAbstractOutputTarget
     {
         if (ApplyMachineSide(device))
             return;                          // the front / rear switch decides where the machine is
+        if (ApplyLauncherSide(device))
+            return;                          // both Lube Launchers to one side (front / rear switch of the launchers)
         if (SideFromDisplayName(device.DisplayName) is { } side)
         {
             var key = DeviceKey(device);
