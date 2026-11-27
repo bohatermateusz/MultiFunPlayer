@@ -25,6 +25,17 @@ class RealtimeStt:
         self.turns = {}               # item_id -> partial text
         self.failures = 0
         self._dropped = 0                 # drops in a row (one is normal: the server ends a session)
+        self.last_event = 0.0             # time.monotonic() of the last speech / transcript event from the server
+
+    def restart(self):
+        """drop the connection: the reader connects again (a session that takes audio but answers nothing)"""
+        ws = self._ws
+        self.connected = False
+        if ws is not None:
+            try:
+                ws.close()
+            except Exception:
+                pass
 
     @staticmethod
     def available():
@@ -155,6 +166,8 @@ class RealtimeStt:
 
     def handle_event(self, msg):
         t = msg.get("type", "")
+        if t.startswith(("input_audio_buffer.speech", "conversation.item.input_audio_transcription")):
+            self.last_event = time.monotonic()
         if t == "input_audio_buffer.speech_started":
             if self.on_speech_start:
                 self.on_speech_start()
@@ -175,6 +188,11 @@ class RealtimeStt:
         elif t == "error":
             err = msg.get("error", msg)
             self.log(f"  realtime stt error: {err}")
+            if getattr(self, "on_error", None):
+                try:
+                    self.on_error(err)
+                except Exception:
+                    pass
             code = str((err or {}).get("code", "")) if isinstance(err, dict) else ""
             if code == "beta_api_shape_disabled" and self.api == "beta":
                 self.api = "ga"                     # switch to the current API shape and reconnect

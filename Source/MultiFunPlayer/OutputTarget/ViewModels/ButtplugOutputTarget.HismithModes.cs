@@ -30,7 +30,12 @@ internal sealed partial class ButtplugOutputTarget
     // mode, boosts, depth and speed live in the side state (Cur: the side of the current command, see HismithSides)
     private int _hismithSpeedStep = 20;          // no longer in the panel: the boost grows exponentially on its own
     private int _hismithDepthStep = 10;
-    private const int BoostMaxLevel = 10;          // faster/slower (deeper/shallower) said this many times at most
+    private const int BoostMaxLevel = 10;          // slower / shallower said this many times at most
+    // "faster" / "deeper" on top of the film stop much earlier (user, 2026-11-26: the machine went to its full depth at
+    // a fixed pace in the middle of a session - the commands had piled up): at most x1.73 of the film's speed and 25
+    // points deeper than the film's stroke, however often it is said
+    private const int SpeedBoostUpMax = 3;
+    private const int DepthBoostDeeperMax = 2;
     private const int BoostMaxSpeed = 80;          // the auto mode jerks above this (calibration 2026-11-10)
     private const double DepthBoostGrowth = 1.5;   // each further "deeper" moves 1.5x as far as the one before
     private int _hismithSlowestSpeed = 1;
@@ -63,7 +68,7 @@ internal sealed partial class ButtplugOutputTarget
         {
             if (RejectedByLock("the speed boost"))
                 return;
-            if (SetAndNotify(ref Cur.SpeedBoost, Math.Clamp(value, -BoostMaxLevel, BoostMaxLevel)))
+            if (SetAndNotify(ref Cur.SpeedBoost, Math.Clamp(value, -BoostMaxLevel, SpeedBoostUpMax)))
             {
                 _forceResend = true;
                 NotifyOfPropertyChange(nameof(HismithModeStatus));
@@ -78,7 +83,7 @@ internal sealed partial class ButtplugOutputTarget
         {
             if (RejectedByLock("the depth boost"))
                 return;
-            if (SetAndNotify(ref Cur.DepthBoost, Math.Clamp(value, -BoostMaxLevel, BoostMaxLevel)))
+            if (SetAndNotify(ref Cur.DepthBoost, Math.Clamp(value, -BoostMaxLevel, DepthBoostDeeperMax)))
             {
                 _forceResend = true;
                 NotifyOfPropertyChange(nameof(HismithModeStatus));

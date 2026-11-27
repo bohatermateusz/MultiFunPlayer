@@ -3,3 +3,7 @@ __pycache__/
 lines_pool.json
 said.jsonl
 audio_cache/
+voice_console.log*
+story_state.json
+film_scenarios.json
+transcripts/

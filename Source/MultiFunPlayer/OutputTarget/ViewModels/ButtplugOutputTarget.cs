@@ -633,7 +633,7 @@ internal sealed partial class ButtplugOutputTarget : AsyncAbstractOutputTarget
             foreach (var actuator in GetQuickActuators(descriptionPrefix, actuatorType).ToList())
             {
                 Logger.Debug("Sending \"{value}/{max}\" to \"{actuator}\"", value, max, actuator);
-                await actuator.ScalarAsync(Math.Clamp(value / (double)max, 0, 1), CancellationToken.None);
+                await SendGuardedAsync(actuator, Math.Clamp(value / (double)max, 0, 1));
             }
         }
         catch (Exception e)
@@ -688,7 +688,9 @@ internal sealed partial class ButtplugOutputTarget : AsyncAbstractOutputTarget
     {
         void OnDeviceRemoved(ButtplugDevice device)
         {
-            Logger.Info($"Device removed: \"{device.Name}\"");
+            Logger.Info($"Device removed: \"{device.Name}\" #{device.Index}{(string.IsNullOrWhiteSpace(device.DisplayName) ? "" : $" ({device.DisplayName})")}");
+            lock (_lostDevices)
+                _lostDevices.Add(DeviceKey(device));     // it went away in the middle of a session: scanned for until it is back
 
             AvailableDevices.Remove(device);
             if (device == SelectedDevice)
@@ -699,6 +701,9 @@ internal sealed partial class ButtplugOutputTarget : AsyncAbstractOutputTarget
         {
             Logger.Info($"Device added: \"{device.Name}\" #{device.Index}{(string.IsNullOrWhiteSpace(device.DisplayName) ? "" : $" ({device.DisplayName})")}");
 
+            lock (_lostDevices)
+                if (_lostDevices.Remove(DeviceKey(device)))
+                    Logger.Info("Device \"{0}\" is back", DeviceKey(device));
             RebindByName(device);
             AvailableDevices.Add(device);
             SyncLauncherScript(device);      // a Lube Launcher follows the shot script of its side (front / rear)
@@ -753,6 +758,9 @@ internal sealed partial class ButtplugOutputTarget : AsyncAbstractOutputTarget
                 _scanSemaphore.Release();
 
             using var cancellationSource = CancellationTokenSource.CreateLinkedTokenSource(token);
+            lock (_lostDevices)
+                _lostDevices.Clear();
+            _ = RescanLostDevicesAsync(cancellationSource.Token);
             var task = await Task.WhenAny(FixedUpdateAsync(client, cancellationSource.Token), PolledUpdateAsync(client, cancellationSource.Token), ScanAsync(client, cancellationSource.Token));
             cancellationSource.Cancel();
 
@@ -949,6 +957,7 @@ internal sealed partial class ButtplugOutputTarget : AsyncAbstractOutputTarget
             }
             else if (a is ButtplugDeviceScalarActuator scalarActuator)
             {
+                value = GuardRise(a, value);     // depth and stroke width rise only slowly
                 Logger.Trace("Sending \"{value}\" to \"{actuator}\"", value, a);
                 return scalarActuator.ScalarAsync(value, token);
             }
@@ -979,6 +988,7 @@ internal sealed partial class ButtplugOutputTarget : AsyncAbstractOutputTarget
             }
             else if (a is ButtplugDeviceScalarActuator scalarActuator)
             {
+                value = GuardRise(a, value);     // depth and stroke width rise only slowly
                 Logger.Trace("Sending \"{value}\" to \"{actuator}\"", value, a);
                 return scalarActuator.ScalarAsync(value, token);
             }
@@ -1006,6 +1016,36 @@ internal sealed partial class ButtplugOutputTarget : AsyncAbstractOutputTarget
                 }));
             });
         });
+
+    // A device that dropped out in the middle of a session (2026-11-26: the front Lube Launcher at 09:07, gone for the
+    // rest of it - the engine only looks for devices while a scan runs, and a scan ran only on connect): a new scan
+    // every LostDeviceScanSeconds until every lost device is back.
+    private const int LostDeviceScanSeconds = 20;
+    private readonly HashSet<string> _lostDevices = [];
+
+    private async Task RescanLostDevicesAsync(CancellationToken token)
+    {
+        try
+        {
+            var logged = "";
+            while (!token.IsCancellationRequested)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(LostDeviceScanSeconds), token);
+                string[] lost;
+                lock (_lostDevices)
+                    lost = [.. _lostDevices];
+                if (lost.Length == 0 || IsScanBusy || _scanSemaphore == null || _scanSemaphore.CurrentCount != 0)
+                    continue;
+
+                var names = string.Join(", ", lost);
+                if (names != logged)
+                    Logger.Info("Scanning for the lost device(s) every {0} s until back: {1}", LostDeviceScanSeconds, logged = names);
+                _scanSemaphore.Release();
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (ObjectDisposedException) { }
+    }
 
     private async Task ScanAsync(ButtplugClient client, CancellationToken token)
     {

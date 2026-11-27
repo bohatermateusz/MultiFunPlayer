@@ -101,6 +101,20 @@ MODE_ACTIONS = re.compile(r"::(Mode|Sequence|Surprise|Calm|Cooldown|Halt)\b|Medi
 MODE_WORDS = re.compile(r"tryb|program|film|skrypt|sekwenc|normaln|niespodzian|losow|zatrzymaj|stop|pauz|uspok|wycisz|"
                         r"pierwsz|drug|trzec|czwart|piąt|szóst|siódm|ósm|\b[1-8]\b|"
                         r"\bmode\b|script|movie|video|sequence|surpris|random|pause|calm", re.I)
+# what takes the machine off the film's script: pace, depth, a mode, a hold, the sides (user, 2026-11-26: "the machines
+# were to follow the funscripts all the time - no switching in between"). Back to the film / easing off is not in it.
+MACHINE_MOVES = re.compile(r"::(Speed::(Faster|Slower|Set)|Depth::(Deeper|Shallower)|Mode::(Set|SetMax|Random)|Sequence::(Start|Hold)|"
+                           r"Surprise|Lock|MachineSide|LaunchersSide|Cooldown)\b")
+# his words that do ask for another pace / depth / a hold / her free hand, in whatever sentence they stand
+COMMAND_WORDS = re.compile(r"szybciej|przyspiesz|prędzej|wolniej|zwolnij|mocniej|ostrzej|ostro|głębiej|płycej|płytko|delikatniej|"
+                           r"spokojniej|utrzymaj|zostaw tak|nie zmieniaj|nie przestawaj|zaskocz|niespodzian|jak chcesz|co chcesz|"
+                           r"użyj mnie|\b(wy|z|prze|roz)?(ruchaj|pieprz|jeb|dymaj|rżnij|bzykaj|pierdol)\w*\s+mnie\b|"
+                           r"\b(faster|slower|harder|deeper|shallower|fuck me|pound me|use me|surprise me)\b", re.I)
+# his words that name a mode / the sequence / a surprise: only then may one start ("z boku na drugi" is no "tryb drugi" -
+# 2026-11-26 09:48 mode A started on it)
+MODE_NAMED = re.compile(r"tryb|program|\bmode\b|sekwenc|sequence|niespodzian|zaskocz|surpris|losow|random", re.I)
+# her line tells him to say / confess / repeat something
+SAY_DEMAND = re.compile(r"\b(powiedz|mów|wyznaj|powtórz|przyznaj|przeproś|krzyknij|say|repeat|confess|admit)\b", re.I)
 # a request to ease off is always his to make, whatever the words ("to jest zbyt mocne dla mnie" -> calm, 14:28)
 EASE_OFF = {"calm", "cooldown", "halt", "pause"}
 # her talk line saying the machine changes now ("przyspieszam", "tryb ósmy od teraz") while nothing ran
@@ -283,6 +297,9 @@ class Controller:
         self._beg_met = None              # a request whose "ask nicer" demand he has just met (a bonus on the dice)
         self._cooldown_until = 0.0        # "uspokój mnie": until then she is only tender, her program waits
         self.scene = None                 # SceneTracker: what is happening in the video now (set by the main loop)
+        self.story_file = None            # the scenarios told today (not again the same day, over restarts too)
+        self.film_cache_file = None       # film -> the bank's scenarios that fit it (asked from the model once per film)
+        self.today = lambda: time.strftime("%Y-%m-%d")
         self._last_scene_line = -1e9      # when she last said something about the video
         # listen only ("trąbka mikrofon" / the mute key): she goes on talking, you are not heard - only the safe word,
         # the cooldown password and the toggle itself still work
@@ -418,7 +435,10 @@ class Controller:
 
     # Cyrillic, Czech letters, kana / CJK / hangul and the Turkish letters Polish has not ("はい。", "嗯", "음.",
     # "Haydi şuymuş." - STT hallucinations on moans, 2026-11-24)
-    FOREIGN = re.compile(r"[\u0400-\u04ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]|[ěřůťďňışğ]")
+    # (2026-11-26: "হ্যাঁ।", "dobrykaj, mam čipka", "Juž je stojiš", "paršiestumņi", "Hàm" were answered or ran "hard":
+    # any letter that is neither plain Latin nor Polish is not his Polish)
+    FOREIGN = re.compile(r"[\u0400-\u04ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]|[ěřůťďňışğ]|"
+                         r"[^\W\d_a-zA-ZąćęłńóśźżĄĆĘŁŃÓŚŹŻ]")
     # the STT prompt leaking into the transcript ("context: ###\n\n###")
     PROMPT_LEAK = re.compile(r"^\s*(context\s*:|#{2,})", re.I)
     # a moan or a filler and nothing else ("Mhm.", "Ach...", "Hm?", "Aha.") - half of his utterances on 2026-11-24
@@ -445,7 +465,8 @@ class Controller:
     def is_moan(self, transcript):
         """only a moan or a filler (at most three of them): he is enjoying it, not saying anything"""
         words = re.findall(r"\w+", (transcript or "").lower())
-        return 0 < len(words) <= 3 and all(self.MOAN.fullmatch(w) for w in words)
+        # ("H.", "F.", "E." - what the recognition writes for a breath: 2026-11-26 each one was sent to the model)
+        return 0 < len(words) <= 3 and all(len(w) == 1 or self.MOAN.fullmatch(w) for w in words)
 
     def _moan_outcome(self, transcript):
         """persona.moans: his moaning is good - she answers every n-th moan (not within min_gap_seconds of the last
@@ -522,7 +543,8 @@ class Controller:
         allowed = self._narration_themes(cfg, soft, stage)
         line, theme = None, None
         if self.pool is not None:
-            for group in (mine, story, allowed):
+            groups = (allowed,) if (cfg.get("story") or {}).get("enabled") and not soft else (mine, story, allowed)
+            for group in groups:
                 group = [t for t in group if t not in self._themes_recent[-1:]] or group
                 if not group:
                     continue
@@ -748,6 +770,21 @@ class Controller:
 
     def _changes_mode(self, intent):
         return intent is not None and any(MODE_ACTIONS.search(st.get("action", "")) for st in intent.steps)
+
+    def _moves_machine(self, intent):
+        """the command takes the machine off the film's script (faster, deeper, a mode, a hold, the sides)"""
+        return (intent is not None and intent.id not in EASE_OFF
+                and any(MACHINE_MOVES.search(st.get("action", "")) for st in intent.steps))
+
+    def _said_as_command(self, transcript, intent):
+        """he addressed her ("kochanie, ...") and every word of one of the command's phrases is in what he said:
+        "kochanie, przyspiesz trochę, bo za wolno" is "szybciej" although it is not the phrase alone"""
+        if intent is None or self.strip_wake_word(transcript) is None:
+            return False
+        tokens = normalize(transcript).split()
+        # the phrase as a whole, its words in a row: "czuję, jak mnie rucha" is not "ruchaj mnie"
+        return any(pt and any(all(_sim(w, t) >= 0.85 for w, t in zip(pt, tokens[k:k + len(pt)]))
+                              for k in range(len(tokens) - len(pt) + 1)) for pt in intent._tokens)
 
     def _run_shots(self, steps):
         """each cum is shots_per_cum shots (user, 2026-11-20: "każde spuszczanie to 5 strzałów"): LubeLauncher::Fire and
@@ -1333,11 +1370,184 @@ class Controller:
         self._storyline, self._storyline_key = picks, key
         return picks
 
+    def _story_theme(self, cfg, stage, st):
+        """narration.story: she tells ONE scenario of the bank for lines_per_theme lines in a row, then the next one,
+        and goes through every scenario the stage has reached before any comes back (user, 2026-11-26: "there are
+        loads of scenarios" - the top-stage share and his own fantasy kept her on the same four). What he says out
+        loud (follow_him) becomes the scenario at once."""
+        now = self.clock()
+        skip = {x.strip().lower() for x in st.get("skip") or ["po sesji"]}
+        every = [t for t in cfg["themes"] if t.split(" - ")[0].strip().lower() not in skip] or list(cfg["themes"])
+        reached = [t for t in every if self.theme_stage(t, cfg) <= max(stage, int(st.get("min_stage", 1)))] or every
+        if stage >= int(st.get("all_from_stage", 2)):
+            reached = every                                 # the warm-up is over: the whole bank
+        used = self._story_used_today()
+        current = getattr(self, "_story_now", None)
+        followed = getattr(self, "_followed", None) if now < getattr(self, "_followed_until", 0) else None
+        if followed and getattr(self, "_story_followed", None) != tuple(followed):
+            self._story_followed = tuple(followed)          # his fantasy, just said: her story from now on
+            fresh = [t for t in followed if t not in used] or list(followed)
+            current, self._story_left = None, 0
+        else:
+            fresh = [t for t in reached if t not in used]
+        if current is None or current not in every or getattr(self, "_story_left", 0) <= 0:
+            if not fresh:
+                used.clear()                                # every scenario told: the bank starts over
+                fresh = [t for t in reached if t != current] or reached
+            # every other scenario is one that fits the film (its description, what happens in it), the rest come
+            # from the bank in a drawn order (user, 2026-11-26)
+            film = [] if followed else [t for t in self._film_themes(cfg, st) if t in fresh]
+            self._story_count = getattr(self, "_story_count", 0) + (0 if followed else 1)
+            from_film = bool(film) and self._story_count % 2 == 1 and float(st.get("film_share", 0.5)) > 0
+            # (the bank's turn leaves the film's scenarios for the film's turns)
+            current = self._story_rng.choice(film if from_film else ([t for t in fresh if t not in film] or fresh))
+            self._story_source = "his words" if followed else ("film" if from_film else "bank")
+            used.add(current)
+            self._story_used_save()
+            lo, hi = (st.get("lines_per_theme") or [3, 5])[:2]
+            self._story_left = self._story_rng.randint(int(lo), int(hi))
+            self._story_now = current
+        self._story_left -= 1
+        return current
+
+    def _bank_reply(self):
+        """a line of the scenario she is telling, for a turn the model left without words. -> the line or """""
+        cfg = self.persona_cfg["narration"]
+        if self.pool is None or not cfg.get("enabled") or not cfg.get("themes"):
+            return ""
+        stage, soft = self.stage(), self.cooldown_active()
+        themes = self._narration_themes(cfg, soft, stage)
+        line, _, _ = self._take_fresh(self.rng.choice(themes), themes, stage, soft)
+        return line or ""
+
+    def _story_used_today(self):
+        """the scenarios told today: kept in story_file, so that a restart the same day does not start the bank over"""
+        today = self.today()
+        if getattr(self, "_story_day", None) != today:
+            self._story_day, self._story_used = today, set()
+            try:
+                with open(self.story_file, encoding="utf-8") as f:
+                    saved = json.load(f)
+                if saved.get("date") == today:
+                    self._story_used = set(saved.get("used") or [])
+            except (OSError, ValueError, TypeError, AttributeError):
+                pass
+        return self._story_used
+
+    def _story_used_save(self):
+        if not self.story_file:
+            return
+        try:
+            with open(self.story_file, "w", encoding="utf-8") as f:
+                json.dump({"date": self._story_day, "used": sorted(self._story_used)}, f, ensure_ascii=False, indent=1)
+        except OSError:
+            pass
+
+    def _scenario_catalogue(self):
+        """the bank's scenarios the model may match his words to (narration.story.from_his_words), [] when off"""
+        cfg = self.persona_cfg["narration"]
+        st = cfg.get("story") or {}
+        if not st.get("enabled") or not st.get("from_his_words", True) or self.cooldown_active():
+            return []
+        skip = {x.strip().lower() for x in st.get("skip") or ["po sesji"]}
+        return [t for t in cfg.get("themes") or [] if t.split(" - ")[0].strip().lower() not in skip]
+
+    def _take_his_scenario(self, name, extra, now):
+        """the model matched his own dirty talk to a scenario of the bank: it is her story from now on, and her next
+        bank line comes soon (user, 2026-11-26: "jestem dziwką wziętą do niewoli na własne życzenie" -> she goes on
+        with exactly that)"""
+        name = (name or "").strip().lower()
+        if not name or name == "none":
+            return
+        full = [t for t in self._scenario_catalogue() if t.split(" - ")[0].strip().lower() == name]
+        if not full:
+            return
+        minutes = float((self.persona_cfg["narration"].get("follow_him") or {}).get("minutes", 5))
+        self._followed, self._followed_until = full, now + minutes * 60
+        self._his_themes = ([t for t in getattr(self, "_his_themes", []) if t not in full] + full)[-12:]
+        extra["scenario"] = full[0].split(" - ")[0]
+        soon = now + float(self.persona_cfg["narration"].get("after_line_seconds", 15))
+        if self._narration_due:
+            self._narration_due = min(self._narration_due, soon)
+        self._pause_until = min(self._pause_until, soon)
+
+    @staticmethod
+    def film_text(timeline, limit=2500):
+        """what the film is, for the model: title, studio, performers, the description (Stash) and what happens in it"""
+        if not isinstance(timeline, dict):
+            return ""
+        parts = [f"Tytuł: {timeline.get('title') or timeline.get('film') or ''}"]
+        if timeline.get("studio"):
+            parts.append(f"Studio: {timeline['studio']}")
+        if timeline.get("performers"):
+            parts.append("Występują: " + ", ".join(str(p) for p in timeline["performers"]))
+        if timeline.get("details"):
+            parts.append("Opis: " + str(timeline["details"]))
+        names, seen = [], set()
+        for it in timeline.get("intervals") or []:
+            for n in (it.get("names") or []) + (it.get("fungen") or []):
+                if n and n not in seen:
+                    seen.add(n)
+                    names.append(str(n))
+        if names:
+            parts.append("Przebieg: " + " → ".join(names[:40]))
+        totals = timeline.get("totals") or {}
+        if totals:
+            parts.append("Czas (s): " + ", ".join(f"{k} {int(v)}" for k, v in totals.items()))
+        if timeline.get("cum"):
+            parts.append("Wytryski: " + ", ".join(sorted({str(c.get('where')) for c in timeline["cum"] if c.get("where")})))
+        return "\n".join(parts)[:limit]
+
+    def _film_themes(self, cfg, st):
+        """the bank's scenarios that fit the film playing now. The model is asked once per film, in the background
+        (the answer is kept in film_cache_file); until it answers, and without a film or a description: []"""
+        scene = self.scene
+        timeline = getattr(scene, "timeline", None) if scene is not None else None
+        key = str((timeline or {}).get("film") or getattr(scene, "path", "") or "") if timeline else ""
+        if not key or float(st.get("film_share", 0.5)) <= 0:
+            return []
+        cache = self.__dict__.setdefault("_film_cache", None)
+        if cache is None:
+            cache = self._film_cache = {}
+            try:
+                with open(self.film_cache_file, encoding="utf-8") as f:
+                    cache.update(json.load(f))
+            except (OSError, ValueError, TypeError):
+                pass
+        if key in cache:
+            names = {n.strip().lower() for n in cache[key]}
+            return [t for t in cfg["themes"] if t.split(" - ")[0].strip().lower() in names]
+        asking = self.__dict__.setdefault("_film_asking", set())
+        text = self.film_text(timeline)
+        catalogue = self._scenario_catalogue() or list(cfg["themes"])
+        if key in asking or not text or self.persona is None or not hasattr(self.persona, "match_scenarios"):
+            return []
+        asking.add(key)
+
+        def ask():
+            try:
+                picked = self.persona.match_scenarios(text, catalogue, int(st.get("film_scenarios", 10)))
+            except Exception:
+                asking.discard(key)              # no model now: asked again at the next scenario
+                return
+            cache[key] = picked
+            if self.film_cache_file:
+                try:
+                    with open(self.film_cache_file, "w", encoding="utf-8") as f:
+                        json.dump(cache, f, ensure_ascii=False, indent=1)
+                except OSError:
+                    pass
+        threading.Thread(target=ask, daemon=True).start()
+        return []
+
     def _narration_themes(self, cfg, soft=False, stage=None):
         """the themes she may comment on now (not the ones used lately); while winding down only the tender ones.
         With narration.theme_stages only the themes of the stage reached so far, and mostly the harshest of them: the
         session gets hotter and stays hot (top_share from the stage itself, near_share from the one below)."""
         allowed = list(cfg["themes"])
+        story_cfg = cfg.get("story") or {}
+        if not soft and stage is not None and story_cfg.get("enabled"):
+            return [self._story_theme(cfg, stage, story_cfg)]
         if soft:
             tender = [t for t in self.persona_cfg["cooldown"].get("themes", []) if t in allowed]
             allowed = tender or [t for t in allowed if t.lower().startswith(("po sesji", "aftercare"))] or allowed
@@ -1548,6 +1758,9 @@ class Controller:
                         line = getattr(turn, chosen).strip()
                         rest = line[len(sent[chosen].strip()):].strip() if line.startswith(sent[chosen].strip()) else ""
                         from lines import scrub as _scrub
+                        if not line and outcome.status == "talk":
+                            with self._lock:
+                                line = rest = self._bank_reply()   # an empty answer: a line of the bank, not silence
                         speak_sentence(_scrub(rest)[0], meta, True)
                         line = _scrub(line)[0]
                         with self._lock:
@@ -2090,7 +2303,7 @@ class Controller:
             if not self._narration_due:
                 self._narration_due = now + self._draw_narration_gap(stage)
                 return None
-            if now < self._narration_due or now < self._pause_until or now - self._last_line < 15.0:
+            if now < self._narration_due or now < self._pause_until or now - self._last_line < float(cfg.get("after_line_seconds", 15)):
                 return None
             if now - self._last_heard < self._quiet_after_user(cfg):
                 return None                       # he has just spoken: she answers first, the comment waits
@@ -2178,6 +2391,8 @@ class Controller:
             self._paused(self._last_line)
             extra = {"say": line, "stage": stage, "tone": tone, "harsh": harsh, "theme": theme, "source": source,
                      "voice": stage + (5 if tone == "ostry" else 0)}
+            if source == "pool" and getattr(self, "_story_now", None) == theme:
+                extra["story"] = getattr(self, "_story_source", "bank")      # film / bank / his words
             if left is not None:
                 extra["pool_left"] = left
             if scene is not None:
@@ -2272,8 +2487,13 @@ class Controller:
                 "blokada_5_min": self.lock_remaining() > 0, "wyciszanie": self.cooldown_active(),
                 "ostatnie_komendy": list(self._recent), "program_aktywny": self.program_summary(),
                 "nie_powtarzaj": list(self._said_recent[-30:]), "jezyk": self.language,
+                # 2026-11-26: 121 of her 342 answers told him to say / confess something - not again when one of her
+                # last lines already did
+                "bez_wyznan": any(SAY_DEMAND.search(t) for r, t in self._history[-6:] if r == "assistant"),
                 "nastroj_teraz": self.session_mood, "scena": self._scene_state(),
-                "scenariusz_tego_filmu": [t.split(" - ")[0] for t in self._refresh_storyline()],
+                "scenariusz_tego_filmu": ([self._story_now.split(" - ")[0]] if getattr(self, "_story_now", None)
+                                          and (self.persona_cfg["narration"].get("story") or {}).get("enabled")
+                                          else [t.split(" - ")[0] for t in self._refresh_storyline()]),
                 "regula_jezyka": self.persona_cfg.get("language_rule", "")}
 
     def _certain(self, intent_id):
@@ -2313,6 +2533,11 @@ class Controller:
     def _need_persona(self, transcript, plain=None):
         self._last_plain = plain
         state = self._persona_state()
+        if self.persona is not None:
+            try:
+                self.persona.scenarios = self._scenario_catalogue()
+            except AttributeError:
+                pass
         # a cum he asks for without saying where: rolled here (or when it ran at once), so that her line and the
         # launcher agree; "zalej mnie" is both at once
         if not self._cum_rolled:
@@ -2418,6 +2643,21 @@ class Controller:
             turn.request = "none"
         else:
             extra_mode = {}
+        # the machine follows the film: pace, depth, modes, the hold and the sides change only when HE says the command
+        # (from the list, or "kochanie" + its words). What the model reads into a moan, the film's voice or dirty talk
+        # is talk - 2026-11-26: 47 "hard" (each faster twice + deeper) from "H.", "Tak.", "Mam piękne ciało" drove
+        # the machine to full depth at a fixed pace. Her own additions to a grant are then Lube Launcher shots only.
+        self._lube_only = False
+        if self.persona_cfg.get("machine_on_command_only", True) and listed is None:
+            wanted = next((i for i in self.intents if i.id == turn.request), None)
+            asked = bool(COMMAND_WORDS.search(transcript))
+            named = bool(MODE_NAMED.search(transcript))          # a mode starts only when he names one
+            said = named if self._changes_mode(wanted) else asked
+            if self._moves_machine(wanted) and not said and not self._said_as_command(transcript, wanted):
+                extra_mode["machine_request_dropped"] = turn.request
+                turn.request = "none"
+            self._mode_wish = named                               # (her plans: a mode only when he named one)
+            self._lube_only = not (asked or named)
         extra = {"persona_raw": turn.raw, "latency_ms": turn.latency_ms}
         extra.update(extra_mode)
         if not turn.addressed and listed is None:
@@ -2477,11 +2717,14 @@ class Controller:
         del self._history[:-24]
         self._last_user, self._nudges = now, 0
         self._heat_up("turn")
+        self._take_his_scenario(getattr(turn, "scenario", ""), extra, now)
         if turn.confession:
             self._heat_up("confession")
         stage = self.stage()
 
         def spoken(line, outcome):
+            if not (line or "").strip() and outcome.status == "talk":
+                line = self._bank_reply()         # the model wrote nothing (5 times on 2026-11-26): the story goes on
             line = self._fresh_line(line, outcome)
             if outcome.status in ("executed", "dry-run") and outcome.via == "persona":
                 self._heat_up("granted")
@@ -2567,7 +2810,7 @@ class Controller:
             self._owed = None
             if intent is None:   # "improvise": whatever she planned, bounded like a scene
                 steps, used = self._persona_steps(turn.grant_actions, allow_modes=self._mode_wish)
-                if locked:
+                if locked or getattr(self, "_lube_only", False):
                     steps, used = self._persona_steps(turn.grant_actions, {"lube_fire"})
                 if not steps:
                     return spoken(turn.line_if_denied or turn.line_if_granted, Outcome("talk", "persona: nothing to grant", "improvise", 0.0, "persona", extra))
@@ -2616,7 +2859,7 @@ class Controller:
             # a refusal must say what to do: the model's "Nie. I nie dąsaj się." (no demand) becomes a line that does
             turn.line_if_denied = self._varied_denial(turn.line_if_denied if known else "", self._last_demand[1])
         o = Outcome("denied", f"persona: {turn.demand}", request_id, 0.0, "persona", extra)
-        if not locked and self._tease_roll(stage):
+        if not locked and not getattr(self, "_lube_only", False) and self._tease_roll(stage):
             steps, used = self._persona_steps(turn.tease_actions, set(self.persona_cfg["tease_allowed"]))
             if steps:
                 extra["tease"] = used
@@ -2832,6 +3075,8 @@ class Controller:
         """run the request itself (its own steps), plus what she added, bounded like a scene"""
         steps = self._steps_for(intent, override) if override else copy.deepcopy(intent.steps)
         added, used = self._persona_steps([a for a in actions if a.get("step") != intent.id], allow_modes=self._mode_wish)
+        if getattr(self, "_lube_only", False) and not self._moves_machine(intent):
+            added, used = self._persona_steps([a for a in actions if a.get("step") != intent.id], {"lube_fire"})
         if self.lock_remaining() > 0:
             added, used = [], []
         if used:
@@ -2882,7 +3127,9 @@ class Controller:
         if not tokens:
             return None
         if not any(_sim(w, tokens[0]) >= self.wake_min_similarity for w in self.wake_words):
-            return None
+            # the wake word inside one misheard token ("Luźkochanie do filmu", 2026-11-26)
+            if not any(len(normalize(w)) >= 6 and normalize(w) in tokens[0] for w in self.wake_words):
+                return None
         tokens = tokens[1:]
         while tokens and any(_sim(w, tokens[0]) >= self.wake_min_similarity for w in self.wake_words):
             tokens = tokens[1:]               # "Kochanie, Pani." is the wake word only (and the model's prompt echo)

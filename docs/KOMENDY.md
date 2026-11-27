@@ -121,6 +121,28 @@ wybiera z kontekstu, a gdy nie wie - tę stronę, której używaliście ostatnio
 
 Co 10 minut zmienia się głos - nowa Pani przejmuje Cię kwestią w stylu "Teraz ja się tobą zajmę, misiaczku."
 
+## Maszyna trzyma się filmu (od 2026-11-26)
+
+Tempo, głębokość, tryby, blokada i strony zmieniają się **tylko na Twoją komendę**: frazą z listy („ruchaj mnie mocniej", „szybciej", „głębiej") albo „kochanie" + słowa komendy w zdaniu („kochanie, przyspiesz trochę"). To, co ona wyczyta z jęków, sprośnego gadania albo głosu z filmu, jest tylko rozmową: maszyna zostaje przy skrypcie. Jej własny dodatek to najwyżej strzał z PiuPiu. „Wróć do filmu", „pauza" i „dość" działają zawsze. Wyłącznik: `persona.machine_on_command_only` w `commands.json`.
+
+Nawet na komendę „szybciej" działa najwyżej 3 razy (do x1,73 tempa filmu), a „głębiej" najwyżej 2 razy (do 25 punktów głębiej niż film). „Wolniej" i „płycej" bez tego limitu.
+
+**Oba PiuPiu naraz:** „dwa chuje z przodu / na przód / do buzi", „dwa chuje z tyłu / na tył / do dupy", „dwa chuje normalnie", „zamień chuje". Oba idą wtedy za skryptem strzałów tej strony.
+
+**Opowieści z banku:** ona opowiada jeden scenariusz przez 3–5 kwestii z rzędu, potem następny, i przechodzi przez cały bank, zanim cokolwiek wróci (`persona.narration.story`). To, co powiesz na głos, od razu staje się scenariuszem. Kwestie padają częściej (co kilkanaście sekund zamiast co minutę–dwie).
+
+**Gdy przestanie Cię słyszeć:** narzędzie samo otwiera mikrofon od nowa i łączy rozpoznawanie mowy ponownie; wszystko, co wypisuje, zostaje w `tools/voice-control/voice_console.log`. Zgubione urządzenie (np. PiuPiu, który się rozłączył) MultiFunPlayer sam wyszukuje co 20 s, aż wróci.
+
+**Tryb zaczyna się tylko, gdy go nazwiesz** („tryb", „program", „sekwencja", „niespodzianka", „losowy") albo powiesz frazę z listy. „Z boku na drugi" to nie „tryb drugi".
+
+**Żadnego nagłego wysunięcia:** głębokość i szerokość ruchu mogą rosnąć tylko powoli (od płytko do pełnej głębokości ok. 5 s), cokolwiek o to prosi: skrypt, „głębiej", tryb, wyciszanie, ponowne połączenie. Płycej działa od razu.
+
+**Scenariusz z Twoich słów:** gdy mówisz o sobie sprośnie („jestem dziwką wziętą do niewoli na własne życzenie"), model dobiera pasujący scenariusz z banku, odpowiada w jego duchu i dalej opowiada właśnie ten.
+
+**Scenariusz z filmu:** co drugi scenariusz jest dobrany do filmu (tytuł, opis ze Stasha, przebieg scen z `<film>.timeline.json`), pozostałe idą z banku w wylosowanej kolejności. Scenariusz opowiedziany danego dnia nie wraca tego samego dnia, także po restarcie.
+
+**Zapis rozmowy:** `python transcript.py [data]` zapisuje rozmowę z dnia do `tools/voice-control/transcripts/<data>.txt` (po zamknięciu `run.bat` robi się to samo dla bieżącego dnia). Gdy konto OpenAI nie ma środków, ona mówi wprost, że Cię nie słyszy.
+
 ## Odliczanie (minutnik)
 
 Działa z „kochanie” i bez, w każdym trybie (także bez Pani i w trybie agents).

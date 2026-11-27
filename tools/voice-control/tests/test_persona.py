@@ -164,6 +164,7 @@ class PersonaTests(unittest.TestCase):
 
     def test_improvise_request_runs_her_plan(self):
         self.c.persona_cfg = dict(CFG["persona"], manners=NOMANNERS, base_p=1.0, base_p_overrides={})
+        # "użyj mnie jak chcesz" gives her a free hand (without such words her plan is shots only: 2026-11-26)
         o = self.say("kochanie, użyj mnie jak chcesz", request="improvise", grant_actions=[{"step": "mode_a", "times": 1}, {"step": "deeper", "times": 1}])
         self.assertEqual(o.status, "executed")
         # a mode only when he asks for one (user, 2026-11-20): her plan keeps "deeper", drops "mode_a"

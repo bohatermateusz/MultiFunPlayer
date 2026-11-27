@@ -16,6 +16,13 @@ from voice_control import load_config  # noqa: E402
 
 CFG, INTENTS = load_config(os.path.join(os.path.dirname(__file__), "..", "commands.json"))
 CFG["persona"]["manners"].setdefault("task_demands", {})["enabled"] = False   # orders on refusal: test_tasks.py
+# the narration as it was before 2026-11-26 (themes by stage and storyline, the old gaps): the tests of that logic keep
+# their numbers; the story mode and the live gaps have their own tests (test_session_1126.py)
+_N = CFG["persona"]["narration"]
+_N["story"] = dict(_N.get("story") or {}, enabled=False)
+_N["gap_seconds"], _N["min_gap_seconds"] = [[90, 150], [60, 110], [40, 80], [25, 55], [20, 40]], [45, 90]
+_N.pop("after_line_seconds", None)
+_N.pop("quiet_after_user", None)
 
 # the dice these tests were written for (before 2026-11-20 the user set everything to 50 %, see test_tone.FiftyFifty)
 _pp = CFG["persona"]

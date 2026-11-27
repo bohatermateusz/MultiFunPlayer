@@ -9,6 +9,7 @@ Every loop has start() / stop(); the manager swaps them without restarting the t
 import array
 import math
 import queue
+import json
 import threading
 import time
 
@@ -90,16 +91,34 @@ class LiveLoop:
         self._unclear_logged = None
         self._stop = threading.Event()
         self._spec = {}                   # turn id -> {"text", "answer"|"error", "thread"}
+        # the watchdog (2026-11-26, 11:52: she went on talking for 30 minutes and heard nothing): the local detector
+        # hears every utterance too; one the realtime session gave no sign of within deaf_seconds is transcribed by
+        # the batch model, and after deaf_restart of them in a row the session is connected again
+        self.deaf_seconds, self.deaf_restart, self.mic_retry = 4.0, 2, 2.0
+        self._unheard = None              # (segment, started, deadline) waiting for a sign of the realtime session
+        self._missed = 0
         self._lock = threading.Lock()
         self.last_outcome = None
         stt.on_partial, stt.on_final = self.on_partial, self.on_final
         stt.on_speech_start = self.on_speech_start
+        stt.on_error = lambda err: self.account_trouble(json.dumps(err, ensure_ascii=False) if not isinstance(err, str) else err)
 
     # ---- microphone ------------------------------------------------------------------------------------
     def start(self):
         self._stop.clear()
         self.stt.start()
-        threading.Thread(target=lambda: self.mic(self.rate, self.on_block, lambda: self._stop.is_set()), daemon=True).start()
+        threading.Thread(target=self._mic_loop, daemon=True).start()
+
+    def _mic_loop(self):
+        """the microphone, opened again whenever its stream ends or fails (a device that went away, a driver error):
+        before, the thread died without a word and she heard nothing until the tool was restarted"""
+        while not self._stop.is_set():
+            try:
+                self.mic(self.rate, self.on_block, lambda: self._stop.is_set())
+            except Exception as e:
+                self.log(f"  microphone failed: {e} - opening it again")
+            if self._stop.wait(self.mic_retry):
+                break
 
     def stop(self):
         self._stop.set()
@@ -139,21 +158,71 @@ class LiveLoop:
             return
         self._note_level(pcm)
         sent = self.stt.send_audio(pcm)
-        if not sent and self.detector is not None and self.fallback_transcribe is not None:
-            # the realtime session is down: the local detector cuts utterances and the batch model transcribes them
-            import numpy as np
-            was = self.detector.in_speech
-            segment = self.detector.feed(np.frombuffer(pcm, dtype=np.int16))
-            if self.detector.in_speech and not was:
+        if self.detector is None or self.fallback_transcribe is None:
+            return
+        import numpy as np
+        now = time.monotonic()
+        was = self.detector.in_speech
+        segment = self.detector.feed(np.frombuffer(pcm, dtype=np.int16))
+        if self.detector.in_speech and not was:
+            self._speech_at = now
+            if not sent:
                 self.on_speech_start()
+        if not sent:
+            # the realtime session is down: the local detector cuts utterances and the batch model transcribes them
+            self._unheard = None
             if segment:
-                try:
-                    text = self.fallback_transcribe(segment)
-                except Exception as e:
-                    self.log(f"  speech-to-text failed: {e}")
-                    return
-                if text:
-                    self.on_final("local-%d" % int(time.time() * 1000), text)
+                self._transcribe_locally(segment)
+            return
+        if segment:
+            self._unheard = (segment, getattr(self, "_speech_at", now), now + self.deaf_seconds)
+        if self._unheard is not None:
+            segment, started, deadline = self._unheard
+            if getattr(self.stt, "last_event", 0.0) >= started - 1.0:
+                self._unheard, self._missed = None, 0       # the realtime session heard it
+            elif now >= deadline:
+                self._unheard = None
+                self._missed += 1
+                self.log(f"  realtime stt gave no sign of an utterance ({self._missed} in a row): transcribing it here")
+                if self._missed >= self.deaf_restart:
+                    self._missed = 0
+                    self.log("  realtime stt: deaf - connecting again")
+                    try:
+                        self.stt.restart()
+                    except Exception:
+                        pass
+                threading.Thread(target=self._transcribe_locally, args=(segment,), daemon=True).start()
+
+    def _transcribe_locally(self, segment):
+        try:
+            text = self.fallback_transcribe(segment)
+        except Exception as e:
+            self.log(f"  speech-to-text failed: {e}")
+            self.account_trouble(str(e))
+            return
+        if text:
+            self.on_final("local-%d" % int(time.time() * 1000), text)
+
+    def account_trouble(self, error):
+        """the recognition's account has no credits left / the key is refused: she cannot hear him, and says so (once
+        in ten minutes) instead of talking on as if nothing happened - 2026-11-26 11:52: "credit_balance_exhausted",
+        30 minutes of her lines into silence"""
+        low = str(error).lower()
+        if not any(k in low for k in ("insufficient_quota", "credit", "billing", "http 401", "invalid_api_key")):
+            return False
+        now = time.monotonic()
+        if now - getattr(self, "_trouble_said", -1e9) < 600:
+            return True
+        self._trouble_said = now
+        self.log("  !!! THE SPEECH RECOGNITION ACCOUNT (OpenAI) REFUSES: no credits left or a bad key - she cannot hear you")
+        pl = getattr(self.c, "language", "pl") == "pl"
+        line = ("Skarbie, nie słyszę cię. Konto do rozpoznawania mowy nie ma już środków. Doładuj je, wtedy znów cię usłyszę."
+                if pl else "Sweetheart, I cannot hear you. The speech recognition account is out of credits. Top it up.")
+        try:
+            self.c.say_now(line, always_voice=True, kind="alarm")
+        except Exception:
+            pass
+        return True
 
     # ---- events from the recognition ------------------------------------------------------------------
     def on_speech_start(self):

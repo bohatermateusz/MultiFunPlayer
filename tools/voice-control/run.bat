@@ -20,4 +20,6 @@ if /i "%~1"=="live" (
   echo.
   python voice_control.py run --dry-run
 )
+rem the conversation of today as plain text: transcripts\<date>.txt
+python transcript.py
 pause

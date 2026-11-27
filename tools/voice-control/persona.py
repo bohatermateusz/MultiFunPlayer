@@ -37,6 +37,7 @@ class PersonaTurn:
     shots: int = 0               # for a Lube Launcher request: how many shots he means (1-5; 0 = as the command says)
     side: str = "auto"           # which man / launcher: front (her mouth, her face) | rear (from behind, inside) | both | auto
     program: dict = None         # timing he means: {start_after_seconds, every_seconds, duration_seconds, plan, random_modes, cancel}
+    scenario: str = ""           # the bank's scenario his own dirty talk is about ("" / "none": none)
 
 
 PROGRAM_KEYS = ("start_after_seconds", "every_seconds", "duration_seconds", "plan", "random_modes", "cancel")
@@ -184,7 +185,34 @@ def build_system_prompt(character, intents, step_ids, state):
                          titles=", ".join(state.get("zwroty_do_ciebie", [])) or "Pani", names=", ".join(state.get("zwroty_do_niej", [])) or "dziewczynko")
 
 
-def build_schema(intents, step_ids):
+NO_DEMAND_RULE = """
+- BEZ WYZNAŃ W TEJ TURZE: w stanie jest "bez_wyznan": true - niedawno kazałaś jej coś powiedzieć, wyznać albo powtórzyć. Teraz \
+tego NIE robisz ("powiedz", "mów", "wyznaj", "powtórz", "przyznaj", "krzyknij" są zakazane w tej kwestii, także w line_if_denied, \
+a demand ustaw na "none"): komentujesz to, co się z nią dzieje, albo opowiadasz dalej scenariusz jednym konkretnym obrazem."""
+
+SCENARIO_RULE = """
+- JEJ FANTAZJA: gdy mówi o sobie sprośnie albo opowiada, kim jest i co z nią robią ("jestem dziwką wziętą do niewoli na własne \
+życzenie"), domyśl się, o co jej chodzi, i w polu "scenario" wybierz z listy SCENARIUSZE ten jeden, który najlepiej do tego pasuje \
+(dokładnie jego nazwę; gdy nic nie pasuje albo to zwykła komenda: "none"). Gdy wybierzesz scenariusz, Twoja kwestia potwierdza \
+i podkręca to, co powiedziała, i od razu rozwija właśnie ten scenariusz jednym konkretnym obrazem - np. na zdanie wyżej: "Tak, sama \
+przyszłaś i poprosiłaś o zniewolenie, a oni od razu cię wzięli, związali i pokazali szefowi jak złapane trofeum." Nie każesz jej \
+wtedy niczego wyznawać ani powtarzać i o nic nie pytasz: opowiadasz dalej jej własną fantazję.
+SCENARIUSZE (nazwa - o czym jest):
+"""
+
+
+def build_schema(intents, step_ids, scenarios=None):
+    """scenarios: the names of the bank's scenarios; with them the answer starts with "scenario" (one of them or none)"""
+    schema = _build_schema(intents, step_ids)
+    if scenarios:
+        body = schema["schema"]
+        body["required"] = ["scenario"] + body["required"]
+        body["properties"] = dict({"scenario": {"type": "string", "enum": list(dict.fromkeys(list(scenarios) + [NONE]))}},
+                                  **body["properties"])
+    return schema
+
+
+def _build_schema(intents, step_ids):
     ids = [i.id for i in intents] + ["improvise", NONE]
     ids = list(dict.fromkeys(ids))
     actions = {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["step", "times"],
@@ -223,7 +251,8 @@ def turn_from_fields(f, raw="", latency_ms=0):
                        line_if_denied=str(f.get("line_if_denied", "")).strip(),
                        demand=str(f.get("demand", "none")), grant_actions=actions("grant_actions"),
                        tease_actions=actions("tease_actions"), raw=raw,
-                       shots=int(f.get("shots", 0) or 0), program=parse_program(f.get("program")), latency_ms=latency_ms)
+                       shots=int(f.get("shots", 0) or 0), program=parse_program(f.get("program")), latency_ms=latency_ms,
+                       scenario=str(f.get("scenario", "") or ""))
 
 
 NARRATION = """{character}
@@ -262,6 +291,37 @@ class Persona:
         self.model, self.timeout, self.temperature = model, timeout, temperature
         self.history_turns = history_turns
         self.api_key = api_key or os.environ.get(api_key_env, "")
+        self.scenarios = []                 # the bank's scenarios ("name - what it is about") she may match his words to
+
+    def match_scenarios(self, film, catalogue, count=8):
+        """the scenarios of the bank that fit a film (its title, description, what happens in it). -> [names], best first"""
+        if not self.api_key:
+            raise PersonaError("no API key (set the environment variable named in the config)")
+        names = [c.split(" - ")[0].strip() for c in catalogue]
+        prompt = ("Dobierasz scenariusze narracji erotycznej do filmu VR, który ona ogląda. Z listy SCENARIUSZE wybierz " + str(count)
+                  + " takich, które najlepiej pasują do FILMU: do jego fabuły, miejsca, ról, liczby mężczyzn i tego, co się w nim "
+                  + "dzieje (np. kilku mężczyzn naraz -> scenariusze o wielu; uwiedzenie, zdrada, praca, szkoła, klinika, impreza -> "
+                  + "odpowiednie motywy). Najlepiej pasujący pierwszy. Tylko nazwy dokładnie z listy.\n\nFILM:\n" + film
+                  + "\n\nSCENARIUSZE (nazwa - o czym jest):\n" + "\n".join(catalogue)
+                  + "\n\nOdpowiadasz wyłącznie JSON-em z polem \"scenarios\" (lista nazw).")
+        schema = {"name": "scenarios", "strict": True, "schema": {"type": "object", "additionalProperties": False, "required": ["scenarios"],
+                                                                  "properties": {"scenarios": {"type": "array", "items": {"type": "string", "enum": names}}}}}
+        body = {"model": self.model, "temperature": 0.4, "messages": [{"role": "system", "content": prompt},
+                                                                        {"role": "user", "content": "(dobierz)"}],
+                "max_tokens": 600, "response_format": {"type": "json_schema", "json_schema": schema}}
+        req = urllib.request.Request(self.url, data=json.dumps(body, ensure_ascii=False).encode("utf-8"), method="POST",
+                                     headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=max(self.timeout, 30)) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            picked = json.loads(data["choices"][0]["message"]["content"]).get("scenarios", [])
+            return [n for n in dict.fromkeys(str(x).strip() for x in picked) if n in names]
+        except urllib.error.HTTPError as e:
+            raise PersonaError(f"HTTP {e.code}") from e
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            raise PersonaError(f"request failed: {e}") from e
+        except (json.JSONDecodeError, KeyError, IndexError, TypeError, ValueError, AttributeError) as e:
+            raise PersonaError("answer is not the expected JSON") from e
 
     def fresh_lines(self, theme, examples, avoid, count=20, max_words=16, state=None, style="", language_rule=""):
         """a batch of new narration lines for a theme, for the pool (one call, no history). -> [str]"""
@@ -361,12 +421,19 @@ class Persona:
             raise PersonaError("answer is not the expected JSON") from e
 
     def _body(self, utterance, intents, step_ids, state, history):
-        messages = [{"role": "system", "content": build_system_prompt(self.character, intents, step_ids, state)}]
+        system = build_system_prompt(self.character, intents, step_ids, state)
+        if isinstance(state, dict) and state.get("bez_wyznan"):
+            system += NO_DEMAND_RULE
+        scenarios = list(getattr(self, "scenarios", None) or [])
+        if scenarios:
+            system += SCENARIO_RULE + "\n".join(scenarios)
+        messages = [{"role": "system", "content": system}]
         for role, text in history[-self.history_turns:]:
             messages.append({"role": role, "content": text})
         messages.append({"role": "user", "content": utterance})
+        names = [s.split(" - ")[0].strip() for s in scenarios]
         return {"model": self.model, "temperature": self.temperature, "messages": messages, "max_tokens": 400,
-                "response_format": {"type": "json_schema", "json_schema": build_schema(intents, step_ids)}}
+                "response_format": {"type": "json_schema", "json_schema": build_schema(intents, step_ids, names)}}
 
     def respond_stream(self, utterance, intents, step_ids, state, history):
         """Her answer as it is written (SSE): yields ("head", PersonaTurn) once every field before the lines is

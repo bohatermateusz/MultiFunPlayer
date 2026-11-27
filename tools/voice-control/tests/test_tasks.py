@@ -392,7 +392,14 @@ class SecondSession(Server):
         self.say("kochanie, proszę, uwielbiam, jak mnie jebią w dupę", request="improvise",
                  grant_actions=[{"step": "mode_8", "times": 1}, {"step": "faster", "times": 2}])
         actions = [st["action"] for steps in self.runs for st in steps]
-        self.assertTrue(actions)
+        # since 2026-11-26 nor the pace: dirty talk is no command, the machine stays with the film
+        self.assertFalse(any("Mode::" in a or "Speed::" in a for a in actions), actions)
+        del self.runs[:]
+        self.clock.t += 120
+        self.say("kochanie, proszę, mocniej, uwielbiam, jak mnie jebią w dupę", request="improvise",
+                 grant_actions=[{"step": "mode_8", "times": 1}, {"step": "faster", "times": 2}])
+        actions = [st["action"] for steps in self.runs for st in steps]
+        self.assertTrue(any("Speed::Faster" in a for a in actions), actions)      # he asked for more: her plan runs
         self.assertFalse(any("Mode::" in a for a in actions), actions)
 
     def test_every_ask_is_granted_with_the_live_config(self):

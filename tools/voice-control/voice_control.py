@@ -186,11 +186,15 @@ def build_conversation(args, cfg, controller, stt, voice, speakers, muted, gate,
         blocks = _q.Queue()
         with sd.InputStream(samplerate=sample_rate, channels=1, dtype="int16", device=a.get("device"),
                             blocksize=int(sample_rate * 0.04), callback=lambda indata, frames, t, status: blocks.put(bytes(indata))):
+            quiet = 0.0
             while not stop():
                 try:
                     on_block(blocks.get(timeout=0.2))
+                    quiet = 0.0
                 except _q.Empty:
-                    continue
+                    quiet += 0.2
+                    if quiet >= 5.0:      # a live stream delivers a block every 40 ms: the device stopped
+                        raise RuntimeError("no audio from the microphone for 5 s")
 
     live = conv.get("live", {})
     from realtime_stt import RealtimeStt
@@ -316,6 +320,8 @@ def build(args):
         # timeline next to the film says what happens when; narration follows it
         from scene import SceneTracker
         tracker = SceneTracker(sc.get("dirs") or [], options=sc.get("tracker"))
+        here = os.path.dirname(os.path.abspath(__file__))
+        controller.film_cache_file = os.path.join(here, "film_scenarios.json")
         if tracker.start(int(sc.get("port", 23556))):
             controller.scene = tracker
             print(f"  scene: following the video (media status on 127.0.0.1:{int(sc.get('port', 23556))}, "
@@ -343,6 +349,47 @@ def report(outcome, transcript):
     via = f" {outcome.via}" if outcome.via in ("llm", "persona") else ""
     print(f'  "{transcript}" -> {outcome.status}' + (f" [{outcome.intent}{via} {outcome.score:.2f}]" if outcome.intent else "")
           + (f" ({outcome.detail})" if outcome.detail else ""))
+
+
+class _Tee:
+    """what the tool prints, kept in a file as well, every line with its time: the window is gone after a session and
+    with it the reason why something stopped (2026-11-26: the microphone went deaf at 11:52, nothing left to read)"""
+
+    def __init__(self, stream, path):
+        self.stream, self.file, self.start = stream, open(path, "a", encoding="utf-8", buffering=1), True
+
+    def write(self, text):
+        try:
+            self.stream.write(text)
+        except Exception:
+            pass
+        for part in text.splitlines(True):
+            if self.start:
+                self.file.write(time.strftime("%Y-%m-%d %H:%M:%S "))
+            self.file.write(part)
+            self.start = part.endswith("\n")
+        return len(text)
+
+    def flush(self):
+        for f in (self.stream, self.file):
+            try:
+                f.flush()
+            except Exception:
+                pass
+
+    def __getattr__(self, name):
+        return getattr(self.stream, name)
+
+
+def keep_console(path, max_bytes=5_000_000):
+    try:
+        if os.path.exists(path) and os.path.getsize(path) > max_bytes:
+            os.replace(path, path + ".1")
+        sys.stdout = _Tee(sys.stdout, path)
+        sys.stderr = _Tee(sys.stderr, path)
+        print("=== started ===")
+    except Exception as e:
+        print(f"  (no console log: {e})")
 
 
 def main():
@@ -382,8 +429,12 @@ def main():
     add_options(v, suppress=True)
     add_options(sub.add_parser("mic"), suppress=True)
     args = ap.parse_args()
+    if args.cmd == "run":
+        keep_console(os.path.join(os.path.dirname(os.path.abspath(__file__)), "voice_console.log"))
 
     cfg, controller, stt = build(args)
+    if args.cmd == "run":
+        controller.story_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "story_state.json")
 
     if args.cmd == "eval":
         from llm_eval import run_eval
@@ -752,8 +803,10 @@ def main():
                             controller.scene_moment() or controller.idle_narration()   # a key moment in the video first
                         if not args.no_nudge:
                             controller.idle_nudge()
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        if str(e) != was_paused.get("error"):      # once per error, not once a second
+                            was_paused["error"] = str(e)
+                            print(f"  her own lines failed: {type(e).__name__}: {e}")
             threading.Thread(target=nudger, daemon=True).start()
         manager["m"] = build_conversation(args, cfg, controller, stt, voice, speakers, muted, gate, headphones, barge_in, process, rate)
         manager["m"].start()
