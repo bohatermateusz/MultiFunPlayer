@@ -209,6 +209,19 @@ class LinePool:
         return out
 
     # ---- the pool --------------------------------------------------------------------------------
+    def add_lines(self, theme, lines):
+        """hand-written lines for a theme that is not in the bank (a film's own story, <film>.story.json): they join
+        the pool like seed lines - minus anything already said, withdrawn or waiting there, so a film watched again
+        goes on with what she has not said yet. -> how many joined"""
+        new = [" ".join(str(x).split()) for x in lines or [] if str(x).strip()]
+        with self._lock:
+            known = {x for v in self.pool.values() for x in v} | set(self.said) | getattr(self, "_retired", set())
+            fresh = self._fresh(theme, [x for x in new if x not in known], hand_written=True)
+            if fresh:
+                self.pool[theme] = self.pool.get(theme, []) + fresh
+                self._save_pool()
+        return len(fresh)
+
     def left(self, theme):
         with self._lock:
             return len(self.pool.get(theme, []))
@@ -378,6 +391,42 @@ class AudioCache:
             threading.Thread(target=self._warm, args=(pool, list(themes)), daemon=True).start()
         else:
             self._warm(pool, list(themes))
+        return True
+
+    def warm_lines(self, lines, meta=None):
+        """synthesize the given lines ahead (a film's minute script: its next lines), in the background"""
+        lines = [x for x in dict.fromkeys(lines or []) if x and not self.has(x)]
+        if not lines:
+            return False
+        with self._lock:
+            if self._busy:
+                return False
+            self._busy = True
+
+        def run():
+            try:
+                for line in lines:
+                    if self._size() >= self.max_bytes:
+                        break
+                    try:
+                        pcm = self.synth(line, dict(meta or {}))
+                        self.last_error = None
+                    except Exception as e:              # the cache must never break the session
+                        self.failures += 1
+                        self.last_error = str(e)
+                        continue
+                    if pcm:
+                        tmp = self._path(line) + ".tmp"
+                        with open(tmp, "wb") as f:
+                            f.write(pcm)
+                        os.replace(tmp, self._path(line))
+            finally:
+                with self._lock:
+                    self._busy = False
+        if self.background:
+            threading.Thread(target=run, daemon=True).start()
+        else:
+            run()
         return True
 
     def _warm(self, pool, themes):

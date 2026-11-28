@@ -108,6 +108,245 @@ def find_timeline(path, dirs):
     return find_sidecar(path, dirs, ".timeline.json")
 
 
+STORY_KEYS = ("story", "any", "none", "oral", "both", "rear", "lick", "cum_soon", "cum")   # story: the plot, told in order
+# what the tracker calls an act -> the line list of a film story (<film>.story.json) that fits it
+STORY_ACT = {"oral": "oral", "fucked": "rear", "both_ends": "both", "played": "lick", "tease": "none",
+             "cum_soon": "cum_soon", "cum_mouth": "cum", "cum_on": "cum", "cum_inside": "cum", "cum": "cum"}
+
+
+def find_story(path, dirs):
+    """-> the path of <stem>.story.json (the film's own story, written for this film) next to the video or in dirs"""
+    return find_sidecar(path, dirs, ".story.json")
+
+
+def load_story(path):
+    """<film>.story.json -> {"film", "premise", "cast", "scenarios": [{"name", "about", "lines": {key: [str]}}], "bank": [names]}
+    or None. A scenario keeps only the line lists it has (keys of STORY_KEYS) and needs a name and at least one line."""
+    if not path:
+        return None
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    scenarios = []
+    for sc in data.get("scenarios") or []:
+        if not isinstance(sc, dict) or not str(sc.get("name") or "").strip():
+            continue
+        lines = {k: [" ".join(str(x).split()) for x in (sc.get("lines") or {}).get(k) or [] if str(x).strip()] for k in STORY_KEYS}
+        lines = {k: v for k, v in lines.items() if v}
+        if lines:
+            scenarios.append({"name": str(sc["name"]).strip(), "about": str(sc.get("about") or "").strip(), "lines": lines})
+    if not scenarios:
+        return None
+    return {"film": data.get("film"), "premise": str(data.get("premise") or ""), "cast": data.get("cast") or {},
+            "scenarios": scenarios, "bank": [str(x).strip() for x in data.get("bank") or [] if str(x).strip()]}
+
+
+SCRIPT_KINDS = ("line", "plot", "act", "cum_soon", "cum")
+
+
+def find_script(path, dirs):
+    """-> the path of <stem>.script.json (the film's minute-by-minute script, user 2026-11-28) next to the video or in dirs"""
+    return find_sidecar(path, dirs, ".script.json")
+
+
+def load_script(path):
+    """<film>.script.json -> {"film", "premise", "arc", "variants": {"A": [slot, ...], ...}} or None.
+    A slot is {"t": seconds, "kind", "act", "theme", "line"}; slots without a line are left out, each variant is sorted."""
+    if not path:
+        return None
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    variants = {}
+    for name, slots in (data.get("variants") or {}).items():
+        clean = []
+        for s in slots or []:
+            try:
+                line = " ".join(str(s.get("line") or "").split())
+                if line:
+                    clean.append({"t": float(s["t"]), "kind": str(s.get("kind") or "line"), "act": s.get("act"),
+                                  "theme": s.get("theme"), "line": line})
+            except (KeyError, TypeError, ValueError, AttributeError):
+                continue
+        if clean:
+            variants[str(name)] = sorted(clean, key=lambda x: x["t"])
+    if not variants:
+        return None
+    stories = {}
+    for name, st in (data.get("stories") or {}).items():       # 2026-11-28: each variant tells its own fantasy
+        if isinstance(st, dict) and str(name) in variants:
+            stories[str(name)] = {"family": str(st.get("family") or ""), "premise": str(st.get("premise") or ""),
+                                  "arc": list(st.get("arc") or [])}
+    orders = {}
+    for name, items in (data.get("orders") or {}).items():    # the film's own orders, told in its story (in story order)
+        clean = [{"line": " ".join(str(o.get("line") or "").split()), "done": [str(w) for w in o.get("done") or []]}
+                 for o in items or [] if isinstance(o, dict) and str(o.get("line") or "").strip()]
+        if clean and str(name) in variants:
+            orders[str(name)] = clean
+    confessions = {}
+    for name, items in (data.get("confessions") or {}).items():   # "say who you are in this scene", in story order
+        clean = [" ".join(str(x).split()) for x in items or [] if str(x).strip()]
+        if clean and str(name) in variants:
+            confessions[str(name)] = clean
+    suggestions = {}
+    for name, items in (data.get("suggestions") or {}).items():   # "lubisz to", "chcesz tego": to her deeper wishes
+        clean = [" ".join(str(x).split()) for x in items or [] if str(x).strip()]
+        if clean and str(name) in variants:
+            suggestions[str(name)] = clean
+    return {"film": data.get("film"), "premise": str(data.get("premise") or ""), "arc": list(data.get("arc") or []),
+            "variants": variants, "stories": stories, "orders": orders, "confessions": confessions,
+            "suggestions": suggestions}
+
+
+class ScriptRotation:
+    """which variant of a film's script plays this time: A, B, C, A, ... per film, kept in a small JSON file"""
+
+    def __init__(self, path=None):
+        self.path, self._state = path, None
+
+    def _load(self):
+        if self._state is None:
+            self._state = {}
+            if self.path:
+                try:
+                    with open(self.path, encoding="utf-8") as f:
+                        self._state = dict(json.load(f))
+                except (OSError, ValueError, TypeError):
+                    self._state = {}
+        return self._state
+
+    def next(self, film, names):
+        names = sorted(names)
+        state = self._load()
+        i = int(state.get(film, 0)) if str(state.get(film, 0)).isdigit() else 0
+        state[film] = i + 1
+        if self.path:
+            try:
+                tmp = self.path + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(state, f, ensure_ascii=False, indent=1)
+                os.replace(tmp, self.path)
+            except OSError:
+                pass
+        return names[i % len(names)]
+
+    def played(self, film, name, names):
+        """a variant chosen by voice mid-film: the next viewing goes on with the one after it"""
+        names = sorted(names)
+        if name not in names:
+            return
+        state = self._load()
+        state[film] = names.index(name) + 1
+        if self.path:
+            try:
+                tmp = self.path + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(state, f, ensure_ascii=False, indent=1)
+                os.replace(tmp, self.path)
+            except OSError:
+                pass
+
+
+# orders only in the films listed in narration.script.order_films; None (the default since 2026-11-28, when every film
+# got its own story-fitted orders, confessions and suggestions) = every film
+ORDER_FILMS = None
+NOT_IN_SCRIPTS = re.compile(r"dziewczynk", re.I)   # words the scripts never use (the bank's orders still had some)
+ORDER_ACTS = {"oral": "front", "rear": "rear", "both": None, "lick": None}   # which orders fit the act (None: any)
+MOUTH_WORDS = ("usta", "ust", "ssij", "ssać", "połyk", "łyk", "język", "twarz", "gardł", "buzi", "warg")
+
+
+def order_side(line):
+    """an order for the mouth / the face is the front's, any other (pupa, nogi, dziurka) the rear's"""
+    low = (line or "").lower()
+    return "front" if any(w in low for w in MOUTH_WORDS) else "rear"
+
+
+def script_orders(slots, persona, key, share=0.7, min_gap=2, own=None, arc=None, confess=None, tail_share=0.35, suggest=None):
+    """-> {slot index: {"line", "order", "done", "side", "stage"}}: the plain line slots of a script variant that are her
+    orders instead (user 2026-11-28: the orders and their rewards mixed into the scripted story, as before the scripts).
+    Picked the same way every time (seeded by film + variant), so the preview lists them at their minutes: about `share`
+    (of every second slot at most) of the line slots while something happens (oral / rear / both / lick; never a break or a cum), at least `min_gap`
+    slots apart, an order that fits the act (oral -> the mouth, rear -> the body), gentle early and harder late (the
+    stage grows with the film), never twice in one variant. Orders come from the refusal bank (with their done words)
+    and narration.tasks.by_stage; the reward wording (rewards.tails / head_repeats) is part of the line.
+    own: the film variant's own orders (script "orders"), told in its story - then only those, in their order.
+    arc: the variant's story themes - its slots are kept for the story, orders go mostly in the asides.
+    confess: lines that make her say who she is in this scene ("Wyznaj na głos: jestem ..."), in story order: every
+    other order is one of them, without a reward (user 2026-11-28: "za dużo obietnic nagrody"). Of the other orders only
+    tail_share say that they pay (the reward still comes for the done word).
+    suggest: lines that speak to her wishes ("Lubisz to.", "Chcesz tego.", user 2026-11-28), in story order: with them
+    the turns go order, confession, suggestion, order, ..."""
+    import random
+    n = persona.get("narration") or {}
+    tasks = n.get("tasks") or {}
+    rewards = tasks.get("rewards") or {}
+    demands = ((persona.get("manners") or {}).get("task_demands") or {}).get("tasks") or {}
+    if not slots or share <= 0 or not tasks.get("enabled", True):
+        return {}
+    films = (n.get("script") or {}).get("order_films", ORDER_FILMS)
+    if films is not None and str(key).split("|")[0] not in films:
+        return {}
+    rng = random.Random(str(key))
+    end = max(float(s["t"]) for s in slots) or 1.0
+    bank = [dict(t, stage=int(t.get("min_stage", 0))) for k in ("machine", "lube", "any") for t in demands.get(k) or []]
+    for st, lines in (tasks.get("by_stage") or {}).items():
+        bank += [{"line": x, "done": [], "stage": int(st)} for x in lines]
+    bank = [t for t in bank if not NOT_IN_SCRIPTS.search(t["line"])]
+    if own:
+        bank = [dict(o, stage=0) for o in own]
+    story = {str(a).lower() for a in arc or []}
+    used, out, last = set(), {}, -min_gap
+    tails = [x for x in (rewards.get("tails") or [rewards.get("tail", "")]) if x] if rewards.get("enabled") else []
+    heads = [x for x in (rewards.get("head_repeats") or [rewards.get("head_repeat", "")]) if x] if rewards.get("enabled") else []
+    for i, s in enumerate(slots):
+        if s.get("kind") not in ("line", "plot", "act") or s.get("act") not in ORDER_ACTS:
+            continue
+        roll = rng.random()
+        if i - last < min_gap or roll >= (share * 0.35 if str(s.get("theme") or "").lower() in story else share):
+            continue
+        stage = min(4, int(5 * float(s["t"]) / end))
+        want = ORDER_ACTS[s["act"]]
+        pool = [t for t in bank if t["line"] not in used and t["stage"] <= stage and (want is None or order_side(t["line"]) == want)]
+        near = [t for t in pool if t["stage"] >= stage - 1] or pool          # the stage's own orders first
+        if not near:
+            continue
+        turn = len(out) % (3 if suggest else 2)
+        n_conf = len([o for o in out.values() if o.get("confess")])
+        n_sugg = len([o for o in out.values() if o.get("suggest")])
+        if confess and turn == 1 and n_conf < len(confess):
+            out[i] = {"line": confess[n_conf], "order": confess[n_conf], "done": [], "side": "any", "stage": stage, "confess": True}
+            last = i
+            continue
+        if suggest and turn == 2 and n_sugg < len(suggest):
+            out[i] = {"line": suggest[n_sugg], "order": suggest[n_sugg], "done": [], "side": "any", "stage": stage, "suggest": True}
+            last = i
+            continue
+        if own and want is None and out:                                      # both ends: the side the last order did not have
+            prev = [o for o in out.values() if not o.get("confess") and not o.get("suggest")]
+            other = [t for t in near if not prev or order_side(t["line"]) != prev[-1]["side"]]
+            near = other or near
+        task = near[0] if own else rng.choice(near)                           # the film's own: in story order
+        used.add(task["line"])
+        line = task["line"]
+        pays = rng.random() < tail_share
+        if line.lower().startswith("powtórz") and heads and pays:
+            line = rng.choice(heads) + " " + line
+        elif tails and pays:
+            line = line + " " + rng.choice(tails)
+        out[i] = {"line": line, "order": task["line"], "done": list(task.get("done") or []), "side": order_side(task["line"]),
+                  "stage": stage}
+        last = i
+    return out
+
+
 def load_reversals(path):
     """-> the sorted times (s) where a stroke script turns (one stroke = two turns), or None"""
     try:
@@ -204,12 +443,19 @@ def act_at(timeline, position):
 class SceneTracker:
     """the player's state (fed by the UDP listener, or by feed() in tests) and the timeline of the video it plays"""
 
-    def __init__(self, dirs=None, clock=time.monotonic, options=None, loader=None, strokes_loader=None):
+    def __init__(self, dirs=None, clock=time.monotonic, options=None, loader=None, strokes_loader=None, story_loader=None,
+                 script_loader=None, rotation=None):
         self.dirs = [str(d) for d in (dirs or [])]
         self.clock = clock
         self.opt = dict(DEFAULTS, **(options or {}))
         self.loader = loader or (lambda path: (lambda f: load_timeline(f) if f else None)(find_timeline(path, self.dirs)))
         self.strokes_loader = strokes_loader or (lambda path: load_strokes(path, self.dirs))
+        self.story_loader = story_loader or (lambda path: load_story(find_story(path, self.dirs)))
+        self.story = None                # the film's own story (<film>.story.json), None when it has none
+        self.script_loader = script_loader or (lambda path: load_script(find_script(path, self.dirs)))
+        self.rotation = rotation or ScriptRotation()
+        self.script, self.variant, self.script_slots = None, None, []   # the minute script and the variant playing
+        self._script_done = set()         # indexes of the variant's slots said (or let pass) in this viewing
         self.strokes = {}
         self._lock = threading.Lock()
         self.path, self.position, self.playing, self.duration = None, 0.0, False, 0.0
@@ -230,6 +476,19 @@ class SceneTracker:
                 self.path = path
                 self.timeline = self.loader(path) if path else None
                 self.strokes = (self.strokes_loader(path) or {}) if self.timeline is not None else {}
+                try:
+                    self.story = self.story_loader(path) if path else None
+                except Exception:          # a broken story file must never break the scene
+                    self.story = None
+                try:
+                    self.script = self.script_loader(path) if path else None
+                except Exception:          # a broken script file must never break the scene
+                    self.script = None
+                self.variant, self.script_slots = None, []
+                if self.script:
+                    self.variant = self.rotation.next(media_stem(path), list(self.script["variants"]))
+                    self.script_slots = self.script["variants"][self.variant]
+                self._script_done = set()
                 self._cums = cum_moments(self.timeline)
                 self._done.clear()
                 self._act = self._act_since = self._act_announced = None
@@ -238,6 +497,7 @@ class SceneTracker:
                 if float(position) < self._pos(now):
                     # seeking back: what lies ahead can be said again
                     self._done = {k for k in self._done if k[1] < float(position)}
+                    self._script_done = {i for i in self._script_done if self.script_slots[i]["t"] < float(position)}
                     self._act_announced = None
                 self._tempo = self._tempo_since = self._tempo_from = None   # a jump is not the machine changing pace
             self.position, self.playing = float(position), bool(playing)
@@ -346,6 +606,45 @@ class SceneTracker:
                     or now - self._tempo_since >= float(self.opt["tempo_hold"]) else self._tempo_from
             self._tempo, self._tempo_since = tempo, now
 
+    def scripted_due(self, late=8.0):
+        """the slot of the minute script whose time has just come (from its time to `late` seconds after), or None.
+        Slots left behind by more than `late` (a seek forward, she was busy) are dropped without a word. Playing only."""
+        now = self.clock()
+        with self._lock:
+            if not self.script_slots or not self.playing or self._fed_at is None or now - self._fed_at > float(self.opt["stale_seconds"]):
+                return None
+            pos = self._pos(now)
+            for i, slot in enumerate(self.script_slots):
+                if i in self._script_done:
+                    continue
+                if slot["t"] > pos:
+                    return None
+                if pos - slot["t"] > float(late):
+                    self._script_done.add(i)        # too late: it passes
+                    continue
+                return dict(slot, index=i)
+        return None
+
+    def switch_script(self, name=None):
+        """"zmień scenariusz" (user 2026-11-28): the film goes on with another variant of its script, from where it is now
+        (its earlier slots count as past). name: that variant ("scenariusz B"), else the next one. -> the variant or None"""
+        with self._lock:
+            if not self.script or not self.script.get("variants"):
+                return None
+            names = sorted(self.script["variants"])
+            if name not in names:
+                i = names.index(self.variant) if self.variant in names else -1
+                name = names[(i + 1) % len(names)]
+            self.variant, self.script_slots = name, self.script["variants"][name]
+            pos = self._pos(self.clock()) if self._fed_at is not None else float(self.position or 0)
+            self._script_done = {i for i, s in enumerate(self.script_slots) if s["t"] < pos}
+            self.rotation.played(media_stem(self.path or ""), name, names)
+            return name
+
+    def script_said(self, slot):
+        with self._lock:
+            self._script_done.add(int(slot["index"]))
+
     def pending(self):
         """-> the key moment to comment now, or None: {"event": "cum" | "cum_soon" | "act_change", "act", "key"}.
         The most urgent first; a moment stays pending only inside its window and is said once (consume())."""
@@ -451,7 +750,7 @@ def simulate(timeline, strokes, options=None, event_gap=15.0, cum_gap=8.0, line_
     return out
 
 
-def preview(target, config="commands.json", stage=2, lang="pl", at=None, samples=2, out=print, seed=None):
+def preview(target, config="commands.json", stage=2, lang="pl", at=None, samples=2, out=print, seed=None, variant=None):
     """prints the film act by act: the tempo, what she says at once (the key moments), and what she does between them"""
     from controller import deep_merge
     with open(config, encoding="utf-8") as f:
@@ -474,7 +773,48 @@ def preview(target, config="commands.json", stage=2, lang="pl", at=None, samples
     import random
     pick = random.Random(seed)
 
+    script = load_script(find_script(video, sc.get("dirs") or []) or (path[: -len(".timeline.json")] + ".script.json"))
+    if script:
+        name = variant if variant in script["variants"] else sorted(script["variants"])[0]
+        out(f"{media_stem(path[: -len('.timeline.json')])}  ({_clock(timeline.get('duration') or 0)})  - minute script, variant {name} "
+            f"of {', '.join(sorted(script['variants']))} (the variants take turns, one per viewing)")
+        st = script.get("stories", {}).get(name) or {"premise": script["premise"], "arc": script["arc"]}
+        if st.get("family"):
+            out(f"fantasy: {st['family']}")
+        if st["premise"]:
+            out(f"premise: {st['premise']}")
+        if st["arc"]:
+            out("arc: " + " -> ".join(st["arc"]))
+        out("")
+        sccfg = n.get("script") or {}
+        orders = script_orders(script["variants"][name], pc, f"{media_stem(video)}|{name}", float(sccfg.get("order_share", 0.7)),
+                               int(sccfg.get("order_min_gap", 2)), own=script.get("orders", {}).get(name),
+                               arc=(script.get("stories", {}).get(name) or {}).get("arc"),
+                               confess=script.get("confessions", {}).get(name),
+                               tail_share=float(sccfg.get("reward_tail_share", 0.35)),
+                               suggest=script.get("suggestions", {}).get(name)) if sccfg.get("orders", True) else {}
+        n_conf = sum(1 for o in orders.values() if o.get("confess"))
+        n_sugg = sum(1 for o in orders.values() if o.get("suggest"))
+        if orders:
+            out(f"orders: {len(orders) - n_conf - n_sugg} of {len(script['variants'][name])} slots (marked >>, done word within "
+                f"{(n.get('tasks') or {}).get('rewards', {}).get('window_seconds', 60)} s = reward), confessions: {n_conf} (!!), "
+                f"suggestions: {n_sugg} (~~)")
+        for i, slot in enumerate(script["variants"][name]):
+            if i in orders:
+                tag, th = ("!! wyznaj", "wyznanie") if orders[i].get("confess") else \
+                    ("~~ sugest", "sugestia") if orders[i].get("suggest") else (">> order", "polecenie")
+                out(f"{_clock(slot['t'])}  {str(slot.get('act') or '-'):5} {tag:8} [{th}]  {orders[i]['line']}")
+                continue
+            out(f"{_clock(slot['t'])}  {str(slot.get('act') or '-'):5} {slot['kind']:8} [{slot.get('theme') or '-'}]  {slot['line']}")
+        return 0
+    story = load_story(find_story(video, sc.get("dirs") or []) or (path[: -len(".timeline.json")] + ".story.json"))
+    film_share = float(sc.get("film_share", 0.5)) if story else 0.0
+
     def line(act):
+        part = STORY_ACT.get(act)
+        film = [x for s in (story or {}).get("scenarios", []) for x in s["lines"].get(part, [])] if part else []
+        if film and pick.random() < film_share:
+            return pick.choice(film) + "  (z historii filmu)"
         for lv in range(level, -1, -1):
             got = (lines_seed.get(act) or {}).get(str(lv)) or []
             if got:
@@ -491,6 +831,13 @@ def preview(target, config="commands.json", stage=2, lang="pl", at=None, samples
     out(f"{media_stem(path[: -len('.timeline.json')])}  ({_clock(timeline.get('duration') or 0)})")
     out(f"stage {stage}, language {lang}: bank lines every {lo}-{hi} s (x tempo); a key moment is said now and then "
         f"(one random run - every run differs); stroke scripts: {', '.join(sorted(strokes)) or 'none (no tempo)'}")
+    if story:
+        out(f"film story: {story['premise']}")
+        out("  scenarios (every other one she tells, in this order): " + " -> ".join(x["name"] for x in story["scenarios"]))
+        if story.get("bank"):
+            out("  + bank scenarios that fit: " + ", ".join(story["bank"]))
+    else:
+        out("film story: none (<film>.story.json not found) - the film's turns use the bank scenarios the model matches")
     for start, end, a in segments(timeline):
         if at is not None and not start <= at < end:
             continue
@@ -538,6 +885,8 @@ if __name__ == "__main__":
     ap.add_argument("--lang", default="pl", help="pl / en")
     ap.add_argument("--at", help="only the act at this time, e.g. 2:20")
     ap.add_argument("--seed", type=int, help="the same random run again")
+    ap.add_argument("--variant", help="which variant of the film's minute script to print (A, B, C)")
     ap.add_argument("--config", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "commands.json"))
     a = ap.parse_args()
-    sys.exit(preview(a.film, a.config, a.stage, a.lang, _seconds(a.at) if a.at else None, seed=a.seed))
+    sys.exit(preview(a.film, a.config, a.stage, a.lang, _seconds(a.at) if a.at else None, seed=a.seed,
+                     variant=(a.variant or "").upper() or None))

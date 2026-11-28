@@ -89,6 +89,11 @@ def repeat_target(line):
     return m.group(1).strip() if m and len(m.group(1).split()) >= 2 else None
 
 
+# "zmień scenariusz", "inny scenariusz", "następna historia", "przełącz scenariusz" (normalized: no Polish letters needed)
+SCRIPT_SWITCH = re.compile(r"\b(zmien\w*|inn\w*|nastepn\w*|kolejn\w*|now\w*|przelacz\w*|daj\s+inn\w*)\s+"
+                           r"(scenariusz\w*|histori\w*|fantazj\w*|wariant\w*)\b|\b(scenariusz\w*|histori\w*)\s+(zmien\w*|inn\w*|nastepn\w*)\b")
+SWITCH_START = re.compile(r"(zmien|inn|nastepn|kolejn|now|przelacz)\w*$")
+SCRIPT_NAMED = re.compile(r"\b(?:scenariusz|wariant)\s+([abc])\b")
 REFUSAL_MARKERS = re.compile(r"\b(nie|nigdy|spierdalaj|spadaj|odwal|odpierdol|pierdol\w*|won|głup\w*|idiot\w*|chuj\w*|"
                              r"no|never|won't|refuse|stupid|fuck\s+off)\b", re.I)
 # "nie" that asks for more, not a refusal: "nie oszczędzaj mnie", "nie przestawaj", "nie zwalniaj"
@@ -754,6 +759,47 @@ class Controller:
         intent = next((i for i in self.intents if i.id == "machine_toggle"), None)
         return Match(intent, 1.0, "[swap]") if intent else None
 
+    def _script_switch(self, transcript, now):
+        """"zmień scenariusz", "inny scenariusz", "następna historia", "scenariusz B" (user 2026-11-28: the story is
+        changed by voice): the film's script goes on with another variant from this minute, and she says its premise.
+        No wake word needed, never refused. -> Outcome, or None when it is not that request"""
+        text = normalize(transcript)
+        text = " ".join(w for w in text.split() if w not in ("kochanie", "pani", "prosze", "mi", "ten", "to", "ta"))
+        if not text or len(text.split()) > 4:
+            return None                                      # a short request, not a sentence that mentions a story
+        named = SCRIPT_NAMED.search(text)
+        if not (SCRIPT_SWITCH.search(text) or named):
+            return None
+        want = named.group(1).upper() if named else None
+        scene = self.scene
+        name = scene.switch_script(want) if scene is not None and getattr(scene, "script", None) else None
+        if name is None:
+            line = "Ten film nie ma jeszcze scenariusza. Zostaję przy swoich słowach."
+        else:
+            st = ((scene.script.get("stories") or {}).get(name) or {})
+            premise = st.get("premise") or scene.script.get("premise") or ""
+            line = " ".join(x for x in ("Dobrze. Inna historia.", premise) if x)
+            self._spont_task = None                          # an order of the old story is not owed any more
+        stage = self.stage()
+        self._history.append(("assistant", line))
+        del self._history[:-24]
+        self._last_line = self._last_scene_line = now
+        self._window_until = now + float(self.persona_cfg["reply_window"])
+        return Outcome("talk", "script switch", "script_switch", 1.0, "persona",
+                       {"say": line, "stage": stage, "tone": "czuły", "harsh": 0, "source": "script", "kind": "narration",
+                        "event": "switch", "variant": name, "voice": stage})
+
+    def _script_switch_coming(self, text):
+        """a partial transcript that is (or may grow into) "zmień scenariusz" while the film has a script"""
+        if self.scene is None or not getattr(self.scene, "script", None):
+            return False
+        words = normalize(text).split()
+        if not words or len(words) > 4:
+            return False
+        joined = " ".join(words)
+        return bool(SCRIPT_SWITCH.search(joined) or SCRIPT_NAMED.search(joined)
+                    or SWITCH_START.match(words[-1]) or words[-1] in ("scenariusz", "wariant"))
+
     def _wake_at_the_end(self, transcript):
         """"Jesteś tam, kochanie?" is said to her as much as "kochanie, jesteś tam?" (15:02 it was ignored): a wake word
         among the last two words is moved to the front"""
@@ -1119,8 +1165,77 @@ class Controller:
             return 0
         return max(0, min(max(int(k) for k in cfg["levels"]), stage - self.theme_stage(theme, cfg)))
 
+    # ---- the film's own story (<film>.story.json next to the video, written for that film) ----------------------
+    STORY_ACT_LABELS = {"none": "zanim zaczną, rozmowa i rozbieranie", "oral": "gdy ma go w ustach",
+                        "rear": "gdy ją rżną", "both": "gdy ma kutasa w ustach i w dziurce naraz",
+                        "lick": "gdy ją liżą albo się nią bawią", "cum_soon": "chwilę przed tym, jak się spuści",
+                        "cum": "gdy się spuszcza"}
+
+    def _film_story(self):
+        """the story of the film playing now (scene.story), or None"""
+        scene = self.scene
+        story = getattr(scene, "story", None) if scene is not None else None
+        return story if isinstance(story, dict) and story.get("scenarios") else None
+
+    def story_act_key(self, theme, part):
+        """the pool key of a film scenario's lines for one moment (part: a key of scene.STORY_KEYS other than "any")"""
+        return f"{theme} — {self.STORY_ACT_LABELS.get(part, part)}"
+
+    @staticmethod
+    def story_plot_key(theme):
+        """the pool key of a film scenario's plot: lines that tell the story itself, said in their written order"""
+        return f"{theme} — opowieść"
+
+    def _film_story_themes(self):
+        """the film's scenarios as narration themes ("name - about"), in the story's order. The first call for a film
+        puts the story's lines into the pool (the general ones under the theme, the ones for a moment under
+        story_act_key) - lines already said earlier are left out, so watching the film again goes on with new ones."""
+        story = self._film_story()
+        if story is None:
+            return []
+        themes = [f"{sc['name']} - {sc['about']}" if sc.get("about") else sc["name"] for sc in story["scenarios"]]
+        key = (str(story.get("film") or getattr(self.scene, "path", "")), tuple(themes))
+        if getattr(self, "_film_story_loaded", None) != key and self.pool is not None and hasattr(self.pool, "add_lines"):
+            for theme, sc in zip(themes, story["scenarios"]):
+                for part, lines in sc["lines"].items():
+                    key = theme if part == "any" else (self.story_plot_key(theme) if part == "story" else self.story_act_key(theme, part))
+                    self.pool.add_lines(key, lines)
+            self._film_story_loaded = key
+        self._film_story_set = set(themes)
+        return themes
+
+    def _take_story_line(self, theme, part=None):
+        """a line of a film scenario: for the moment on screen (part, else the act now), else a general one of the
+        scenario. -> (line, key) or (None, None)"""
+        if self.pool is None or theme not in getattr(self, "_film_story_set", set()):
+            return None, None
+        from scene import STORY_ACT
+        keys = []
+        if part is None:
+            # her narration: the plot of the scenario (in its order) and lines for what is on screen, taking turns
+            # (user, 2026-11-28: "more lines that tell the scenario, built on the scenario and on what happens")
+            scene = self._scene_now()
+            part = STORY_ACT.get(scene["act"]) if scene else "none"
+            plot, act = [self.story_plot_key(theme)], [self.story_act_key(theme, part)] if part else []
+            keys = plot + act if self.rng.random() < float(self._story_cfg().get("film_plot_share", 0.5)) else act + plot
+        elif part:
+            keys = [self.story_act_key(theme, part)]
+        for key in keys + [theme]:
+            ordered = key.endswith(" — opowieść")             # the plot is told in the order it was written
+            line = self.pool.take(key, None if ordered else self.rng)
+            if line:
+                return line, key
+        return None, None
+
+    def _story_cfg(self):
+        return self.persona_cfg.get("narration", {}).get("story") or {}
+
     def _take_line(self, theme, stage, soft=False):
         """a pool line for the theme at the intensity the session has reached, else a milder one. -> (line, key)"""
+        if theme in getattr(self, "_film_story_set", set()):
+            line, key = self._take_story_line(theme)          # the film's own lines first, the model's after them
+            if line:
+                return line, key
         from lines import level_key
         labels = self.persona_cfg["narration"].get("levels") or {}
         gap = float(self.persona_cfg.get("repeat_gap_seconds", 0))
@@ -1256,6 +1371,8 @@ class Controller:
         pre-synthesized): a live model call would come too late. -> the line, or None."""
         if self.film_paused() or self.countdown_speaking():
             return None
+        if self._script_on():
+            return self._script_moment()       # the film has a minute script: she says it, nothing drawn at random
         cfg = self._scene_cfg()
         ncfg = self.persona_cfg.get("narration", {})
         if (self.scene is None or not cfg.get("enabled", True) or self.pool is None or not self.persona_active()
@@ -1289,7 +1406,19 @@ class Controller:
         act = event["act"]
         fits = [t for t in self._act_themes({"act": act}, ncfg) if self.theme_stage(t, ncfg) <= stage]
         line = key = None
-        if fits and self.rng.random() < float(cfg.get("theme_share", 0.5)):
+        film = self._film_story_themes()
+        if film and self.rng.random() < float(cfg.get("film_share", 0.5)):
+            # the film's own story for this moment (user, 2026-11-28): the scenario she is telling first
+            from scene import STORY_ACT
+            part = "cum_soon" if event["event"] == "cum_soon" else ("cum" if event["event"] == "cum" else STORY_ACT.get(act))
+            now_theme = getattr(self, "_story_now", None)
+            order = ([now_theme] if now_theme in film else []) + [t for t in film if t != now_theme]
+            for t in order:
+                line, key = self._take_story_line(t, part)
+                if line and key != t:
+                    break                                  # a line written for this very moment
+                line = key = None
+        if not line and fits and self.rng.random() < float(cfg.get("theme_share", 0.5)):
             # a line of a bank theme that fits the moment: the big, ever refilled pool, so it does not sound the same
             for t in self.rng.sample(fits, len(fits)):
                 line, key = self._take_line(t, stage)
@@ -1345,6 +1474,122 @@ class Controller:
         self._say(outcome)
         return line
 
+    # ---- the film's minute script (<film>.script.json, user 2026-11-28: "which line at which minute") -----------
+    def _script_on(self):
+        """a film with a minute script is playing (and narration.script is not switched off); winding down is not scripted"""
+        scene = self.scene
+        if scene is None or not getattr(scene, "script_slots", None):
+            return False
+        n = self.persona_cfg.get("narration", {})
+        return bool((n.get("script") or {}).get("enabled", True)) and not self.cooldown_active()
+
+    def script_upcoming(self, count=6):
+        """the next lines of the script (for the audio cache), [] without one"""
+        scene = self.scene
+        if not self._script_on():
+            return []
+        try:
+            pos = scene._pos(self.clock())
+        except Exception:
+            pos = 0.0
+        done = getattr(scene, "_script_done", set())
+        return [s["line"] for i, s in enumerate(scene.script_slots) if i not in done and s["t"] >= pos - 1][:count]
+
+    def _script_moment(self):
+        """says the slot of the script whose minute has come, word for word (no pet name added, no word swapped), so
+        that it is exactly what the preview lists. The usual guards: never over her own voice, not right after he spoke
+        (the slot waits up to narration.script.late_seconds, then it passes), only while the session is on."""
+        n = self.persona_cfg.get("narration", {})
+        scfg = n.get("script") or {}
+        if self.scene is None or not self.persona_active() or not n.get("enabled") or self.busy():
+            return None
+        now = self.clock()
+        with self._lock:
+            if not self._session_on(now):
+                return None
+            if now - self._last_heard < self._quiet_after_user(n):
+                return None
+        try:
+            slot = self.scene.scripted_due(float(scfg.get("late_seconds", 8)))
+        except Exception:
+            return None
+        if slot is None:
+            return None
+        stage = self.stage()
+        order = self._script_orders().get(slot.get("index"))
+        if order:
+            return self._script_order(slot, order, stage)
+        sharp = n.get("sharp_p") or [0.5]
+        urgent = slot["kind"] in ("cum", "cum_soon")
+        tone = "ostry" if urgent or self.rng.random() < float(sharp[max(0, min(stage, len(sharp) - 1))]) else "czuły"
+        harsh = (3 if stage >= 4 else 2) if tone == "ostry" else 0
+        line = slot["line"]
+        with self._lock:
+            self._tone_now = (tone, harsh)
+            self._history.append(("assistant", line))
+            del self._history[:-24]
+            self._window_until = now + float(self.persona_cfg["reply_window"])
+            self._last_line = self._last_scene_line = now
+            self._paused(now)
+            extra = {"say": line, "stage": stage, "tone": tone, "harsh": harsh, "theme": slot.get("theme"),
+                     "source": "script", "kind": "narration", "act": slot.get("act"), "event": slot["kind"],
+                     "variant": getattr(self.scene, "variant", None), "slot_t": slot["t"],
+                     "voice": stage + (5 if tone == "ostry" else 0)}
+            outcome = Outcome("talk", "narration (script)", "", 0.0, "persona", extra)
+            self._log("[narration]", outcome)
+        self.scene.script_said(slot)
+        self._say(outcome)
+        return line
+
+    def _script_orders(self):
+        """the slots of the playing variant that are her orders (scene.script_orders: fixed per film and variant, the
+        same list the preview prints), cached per film + variant"""
+        from scene import media_stem, script_orders
+        scene = self.scene
+        n = self.persona_cfg.get("narration", {})
+        scfg = n.get("script") or {}
+        if scene is None or not scfg.get("orders", True) or self.language != "pl":
+            return {}
+        key = f"{media_stem(getattr(scene, 'path', '') or '')}|{getattr(scene, 'variant', None)}"
+        if getattr(self, "_script_orders_key", None) != key:
+            self._script_orders_key = key
+            script = getattr(scene, "script", None) or {}
+            variant = getattr(scene, "variant", None)
+            self._script_orders_map = script_orders(list(getattr(scene, "script_slots", None) or []), self.persona_cfg, key,
+                                                    float(scfg.get("order_share", 0.7)), int(scfg.get("order_min_gap", 2)),
+                                                    own=(script.get("orders") or {}).get(variant),
+                                                    arc=((script.get("stories") or {}).get(variant) or {}).get("arc"),
+                                                    confess=(script.get("confessions") or {}).get(variant),
+                                                    tail_share=float(scfg.get("reward_tail_share", 0.35)),
+                                                    suggest=(script.get("suggestions") or {}).get(variant))
+        return self._script_orders_map
+
+    def _script_order(self, slot, order, stage):
+        """an order slot of the script: said word for word as the preview lists it, and done within
+        rewards.window_seconds it is rewarded like any order she gives by herself (a shot / the machine faster)"""
+        now = self.clock()
+        line = order["line"]
+        rewards = self._rewards_cfg()
+        with self._lock:
+            if rewards.get("enabled") and not order.get("confess") and not order.get("suggest"):   # said, not rewarded
+                self._spont_task = {"line": order["order"], "done": list(order.get("done") or []), "side": order["side"],
+                                    "until": now + float(rewards.get("window_seconds", 60))}
+            self._tone_now = ("czuły", 0) if order.get("suggest") else ("ostry", 2)   # a suggestion: soft, close
+            self._history.append(("assistant", line))
+            del self._history[:-24]
+            self._window_until = now + float(self.persona_cfg["reply_window"])
+            self._last_line = self._last_scene_line = now
+            self._paused(now)
+            tone, harsh = self._tone_now
+            extra = {"say": line, "stage": stage, "tone": tone, "harsh": harsh, "theme": "polecenie", "source": "script",
+                     "kind": "narration", "act": slot.get("act"), "event": "confession" if order.get("confess") else "suggestion" if order.get("suggest") else "order",
+                     "variant": getattr(self.scene, "variant", None), "slot_t": slot["t"], "voice": stage + (5 if tone == "ostry" else 0)}
+            outcome = Outcome("talk", "narration (script order)", "", 0.0, "persona", extra)
+            self._log("[narration]", outcome)
+        self.scene.script_said(slot)
+        self._say(outcome)
+        return line
+
     def _refresh_storyline(self):
         """a new film (or a new session) draws a new scenario: one theme from each of stages 1-4, so that every film
         tells another story (user, 2026-11-20: "the same scenario and the same lines after every film / restart")"""
@@ -1390,7 +1635,8 @@ class Controller:
             current, self._story_left = None, 0
         else:
             fresh = [t for t in reached if t not in used]
-        if current is None or current not in every or getattr(self, "_story_left", 0) <= 0:
+        story_themes = [] if followed else self._film_story_themes()
+        if current is None or (current not in every and current not in story_themes) or getattr(self, "_story_left", 0) <= 0:
             if not fresh:
                 used.clear()                                # every scenario told: the bank starts over
                 fresh = [t for t in reached if t != current] or reached
@@ -1398,14 +1644,20 @@ class Controller:
             # from the bank in a drawn order (user, 2026-11-26)
             film = [] if followed else [t for t in self._film_themes(cfg, st) if t in fresh]
             self._story_count = getattr(self, "_story_count", 0) + (0 if followed else 1)
-            from_film = bool(film) and self._story_count % 2 == 1 and float(st.get("film_share", 0.5)) > 0
+            # the film's own story (<film>.story.json): its scenarios in order, each told once a day, then again
+            told = [t for t in story_themes if t not in used] or [t for t in story_themes if t != current] or story_themes
+            from_film = bool(film or told) and self._story_count % 2 == 1 and float(st.get("film_share", 0.5)) > 0
             # (the bank's turn leaves the film's scenarios for the film's turns)
-            current = self._story_rng.choice(film if from_film else ([t for t in fresh if t not in film] or fresh))
+            if from_film and told:
+                current = told[0]
+            else:
+                current = self._story_rng.choice(film if from_film else ([t for t in fresh if t not in film] or fresh))
+            film_turn = current in story_themes
             self._story_source = "his words" if followed else ("film" if from_film else "bank")
             used.add(current)
             self._story_used_save()
-            lo, hi = (st.get("lines_per_theme") or [3, 5])[:2]
-            self._story_left = self._story_rng.randint(int(lo), int(hi))
+            lo, hi = (st.get("film_lines_per_theme") or [5, 8])[:2] if film_turn else (st.get("lines_per_theme") or [3, 5])[:2]
+            self._story_left = self._story_rng.randint(int(lo), int(hi))   # the film's own scenario is told longer
             self._story_now = current
         self._story_left -= 1
         return current
@@ -1502,6 +1754,11 @@ class Controller:
         """the bank's scenarios that fit the film playing now. The model is asked once per film, in the background
         (the answer is kept in film_cache_file); until it answers, and without a film or a description: []"""
         scene = self.scene
+        story = self._film_story()
+        if story is not None and float(st.get("film_share", 0.5)) > 0:
+            # the film has its own story: the bank's scenarios named in it join the film's turns, no model call
+            names = {n.strip().lower() for n in story.get("bank") or []}
+            return [t for t in cfg["themes"] if t.split(" - ")[0].strip().lower() in names]
         timeline = getattr(scene, "timeline", None) if scene is not None else None
         key = str((timeline or {}).get("film") or getattr(scene, "path", "") or "") if timeline else ""
         if not key or float(st.get("film_share", 0.5)) <= 0:
@@ -1656,6 +1913,8 @@ class Controller:
             command = self.strip_wake_word(text)
             if command is None or not command.strip():
                 return None
+            if self._script_switch_coming(command):
+                return None                              # "zmień ..." may still become "zmień scenariusz": the final decides
             m, _ = match(command, self.intents)
             if m is None:
                 return None
@@ -1895,13 +2154,13 @@ class Controller:
     def _say(self, outcome):
         line = outcome.extra.get("say")
         if line and REPEAT_WORD.search(line) and not outcome.extra.get("nudge") and \
-                outcome.extra.get("source") not in ("pool", "live", "task"):   # (those are varied where they are made)
+                outcome.extra.get("source") not in ("pool", "live", "task", "script"):   # (those are varied where they are made)
             varied = self.vary_repeat_word(line)
             if varied != line:
                 outcome.extra["say"] = varied
                 self._history = [(r, varied if t == line else t) for r, t in self._history]
                 line = varied
-        if line and outcome.extra.get("source") not in ("pool", "task") and not in_language(line, self.language):
+        if line and outcome.extra.get("source") not in ("pool", "task", "script") and not in_language(line, self.language):
             # the model slipped into the other language (it copies the Polish examples of its prompt): a line of hers in
             # the language of the session is said instead
             fixed = self._line_in_language(outcome)
@@ -2291,6 +2550,8 @@ class Controller:
         by stage. Never while she is already speaking. -> the line, or None."""
         if self.film_paused() or self.countdown_speaking():
             return None                          # the film stopped: she stops too (and nothing covers the countdown)
+        if self._script_on():
+            return None                          # the film's minute script is all she says in it (scene_moment)
         cfg = self.persona_cfg["narration"]
         if not self.persona_active() or not cfg.get("enabled") or self.busy() or not cfg.get("themes"):
             return None
@@ -3263,6 +3524,9 @@ class Controller:
         reward = self._spontaneous_order_done(transcript, now)
         if reward is not None:
             return reward                                    # "gotowe" after her order: the reward
+        switch = self._script_switch(transcript, now)
+        if switch is not None:
+            return switch                                    # "zmień scenariusz": another story of the film, at once
         swap = self._machine_swap(transcript)
         if swap is not None:
             return self._run_match(swap, now)                # the machine to the other side, said in any form

@@ -319,7 +319,9 @@ def build(args):
         # the video: MultiFunPlayer sends its media status (Buttplug output target, "media status to port"), the
         # timeline next to the film says what happens when; narration follows it
         from scene import SceneTracker
-        tracker = SceneTracker(sc.get("dirs") or [], options=sc.get("tracker"))
+        from scene import ScriptRotation
+        tracker = SceneTracker(sc.get("dirs") or [], options=sc.get("tracker"),
+                               rotation=ScriptRotation(os.path.join(os.path.dirname(os.path.abspath(__file__)), "script_state.json")))   # A, B, C per film
         here = os.path.dirname(os.path.abspath(__file__))
         controller.film_cache_file = os.path.join(here, "film_scenarios.json")
         if tracker.start(int(sc.get("port", 23556))):
@@ -675,6 +677,8 @@ def main():
         voice.say(line, stage, meta, pcm=pcm)
         if pcm and controller.pool is not None:
             controller.audio_cache.warm(controller.pool, cache_keys())
+        if controller.audio_cache is not None and hasattr(controller.audio_cache, "warm_lines"):
+            controller.audio_cache.warm_lines(controller.script_upcoming())   # the film's script: its next lines ready
 
     controller.speak_ex = speak
 
@@ -789,6 +793,8 @@ def main():
                     time.sleep(1.0)
                     try:
                         controller.tick()            # her program (e.g. a new mode every 3 minutes)
+                        if controller.audio_cache is not None and hasattr(controller.audio_cache, "warm_lines"):
+                            controller.audio_cache.warm_lines(controller.script_upcoming())   # script lines ahead
                         every = float(tts_now().get("rotate_minutes", 0) or 0) * 60
                         if every and time.monotonic() - rotation["last"] >= every and controller.persona_active() \
                                 and controller._session_on(controller.clock()) and not controller.busy():
