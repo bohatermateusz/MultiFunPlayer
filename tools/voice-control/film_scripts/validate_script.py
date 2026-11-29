@@ -53,7 +53,7 @@ def check_extras(d, err, men, seen):
     """her orders (with done words), confessions ("Wyznaj na głos: ...") and suggestions ("Lubisz to.") per variant"""
     V = d.get('variants') or {}
     O, C, S = d.get('orders') or {}, d.get('confessions') or {}, d.get('suggestions') or {}
-    for name in ('A', 'B', 'C'):
+    for name in sorted(V):
         slots = V.get(name) or []
         oral = any(x.get('act') == 'oral' for x in slots)
         orders = O.get(name) or []
@@ -86,10 +86,61 @@ def check_extras(d, err, men, seen):
             seen[line.lower()] += 1
 
 
+# "tone": "hard" (user 2026-11-28: "strasznie grzeczne te teksty... gdzie są epitety, gdzie jest eskalacja"): names she
+# is called and filthy words, more of them as the film goes on
+EPITHET = re.compile(r"\b(dziwk\w*|szmat\w*|kurw\w*|kurewk\w*|zdzir\w*|obciągar\w*|dupodajk\w*|spermożer\w*|puszczalsk\w*|"
+                     r"lafirynd\w*|ladacznic\w*|sperm\w* dziwk\w*|dziur\w* do \w+|ruchadł\w*|pizd\w*|cip\w* do \w+)", re.I)
+VULGAR = re.compile(r"\b(dziwk|szmat|kurw|zdzir|obciąg|dupodajk|spermożer|puszczalsk|ruch|rżn|jeb|pierdol|kutas|chuj|cip|dup|pizd|"
+                    r"sperm|spuszcz|spust|tryska|gardł|dziur|tyłek|tyłk|lafirynd|ladacznic|pał)\w*", re.I)
+
+
+def check_tone(d, err, only=None):
+    """hard tone: >= 40 % of every variant's slot lines filthy, >= 25 % of them call her names, and the last third of the
+    film calls her names at least 1.5x as often as the first third (the escalation); extras >= 40 % filthy"""
+    for name, slots in (d.get('variants') or {}).items():
+        if only is not None and name not in only: continue
+        lines = [str(s.get('line') or '') for s in slots]
+        if not lines: continue
+        vul = sum(bool(VULGAR.search(l)) for l in lines) / len(lines)
+        epi = sum(bool(EPITHET.search(l)) for l in lines) / len(lines)
+        if vul < 0.4: err.append(f"tone {name}: only {vul:.0%} of the lines are filthy (>= 40 %)")
+        if epi < 0.25: err.append(f"tone {name}: only {epi:.0%} of the lines call her names (>= 25 %: dziwko, szmato, obciągaro ...)")
+        k = max(1, len(lines) // 3)
+        first = sum(bool(EPITHET.search(l)) for l in lines[:k]) / k
+        last = sum(bool(EPITHET.search(l)) for l in lines[-k:]) / k
+        if last < max(0.35, 1.5 * first): err.append(f"tone {name}: no escalation - names in the first third {first:.0%}, last third {last:.0%} (need >= 35 % and >= 1.5x)")
+        extras = [str(o.get('line', '')) for o in (d.get('orders') or {}).get(name) or []] + \
+                 list((d.get('confessions') or {}).get(name) or []) + list((d.get('suggestions') or {}).get(name) or [])
+        if extras and sum(bool(VULGAR.search(x)) for x in extras) / len(extras) < 0.4:
+            err.append(f"tone {name}: orders / confessions / suggestions too polite (>= 40 % filthy)")
+
+
+CORE = ('A', 'B', 'C')       # the three stories built from the bank by these rules
+EXTRA = re.compile(r"^[D-H]$")   # 2026-11-29: further stories (D, E ...) written elsewhere - checked for form and language
+
+
+def check_extra_stories(d, err):
+    """variants after C: each needs its story (family from families.json, premise, its own arc - free names allowed)
+    and must not read like another variant slot for slot"""
+    S, V = d.get('stories') or {}, d.get('variants') or {}
+    for name in sorted(V):
+        if name in CORE: continue
+        if not EXTRA.match(name): err.append(f"variant names after C are single letters D-H, got {name}"); continue
+        st = S.get(name) or {}
+        if st.get('family') not in FAM['families']: err.append(f"stories.{name}.family must be one of {list(FAM['families'])}")
+        if not st.get('premise'): err.append(f"stories.{name}.premise missing")
+        if not st.get('arc'): err.append(f"stories.{name}.arc missing")
+        for other in sorted(V):
+            if other == name or (other not in CORE and other > name): continue
+            close = [a.get('t') for a, b in zip(V[name], V[other])
+                     if difflib.SequenceMatcher(None, str(a.get('line')).lower(), str(b.get('line')).lower()).ratio() > 0.6]
+            if len(close) > 3: err.append(f"{name}/{other}: {len(close)} slots say nearly the same thing (t {close[:6]})")
+
+
 def check_stories(d, err):
-    S = d.get('stories') or {}
-    V = d.get('variants') or {}
-    if sorted(S) != ['A', 'B', 'C']: err.append("stories must have A, B, C: {family, premise, arc}"); return
+    S = {k: v for k, v in (d.get('stories') or {}).items() if k in CORE}
+    V = {k: v for k, v in (d.get('variants') or {}).items() if k in CORE}
+    if sorted(S) != list(CORE): err.append("stories must have A, B, C: {family, premise, arc}"); return
     fams = []
     for name, st in S.items():
         f = st.get('family')
@@ -149,7 +200,7 @@ def check(path):
     men = (d.get('cast') or {}).get('men')
     if not isinstance(men, int): err.append("cast.men must be an int")
     V = d.get('variants') or {}
-    if sorted(V) != ['A', 'B', 'C']: err.append(f"variants must be A, B, C (got {sorted(V)})")
+    if not set(CORE) <= set(V): err.append(f"variants must include A, B, C (got {sorted(V)})")
     seen = collections.Counter()
     n = 0
     for name, slots in V.items():
@@ -162,7 +213,7 @@ def check(path):
             line = " ".join(str(s.get('line') or '').split())
             th = str(s.get('theme') or '')
             if not line: err.append(f"{tag}: empty line"); continue
-            if th.lower() not in BANK: err.append(f"{tag}: theme not in bank: {th}")
+            if name in CORE and th.lower() not in BANK: err.append(f"{tag}: theme not in bank: {th}")
             if th.lower() in EXCLUDED: err.append(f"{tag}: theme excluded (no consent / drugs): {th}")
             if NOCONSENT.search(line): err.append(f"{tag}: no-consent / drug wording: {line}")
             if th.lower() in {a.lower() for a in ((d.get('stories') or {}).get(name) or {}).get('arc') or arc}: in_arc += 1
@@ -175,10 +226,16 @@ def check(path):
             if BANNED.search(line): err.append(f"{tag}: banned word: {line}")
             if men == 1 and MEN1.search(line): err.append(f"{tag}: one man in the film: {line}")
             if men == 2 and MEN2.search(line): err.append(f"{tag}: two men in the film: {line}")
-        if slots and in_arc < 0.5 * len(slots): err.append(f"{name}: only {in_arc}/{len(slots)} slots tell the arc (>= 50 %)")
+        if name in CORE and slots and in_arc < 0.5 * len(slots): err.append(f"{name}: only {in_arc}/{len(slots)} slots tell the arc (>= 50 %)")
     for line, c in seen.items():
         if c > 1: err.append(f"repeated {c}x in the film: {line}")
     check_stories(d, err)
+    check_extra_stories(d, err)
+    tone = d.get('tone')
+    if tone == 'hard':
+        check_tone(d, err)
+    elif isinstance(tone, dict):                         # {"B": "hard", "C": "hard"}: only those variants
+        check_tone(d, err, {k for k, v in tone.items() if v == 'hard'})
     check_extras(d, err, men, collections.Counter(seen))
     elsewhere = others(path)
     rep = [l for l in seen if l in elsewhere]

@@ -89,3 +89,23 @@ Zapisuj tylko w `out/`. Nie dotykaj share, Stasha, kodu ani plików innych film�
 
 ## Raport
 Jedna linia na film: stem | B: rodzina — premisa w kilku słowach | C: rodzina — premisa | co było niepewne.
+
+## Ton „hard" — eskalacja i epitety (2026-11-28)
+Użytkowniczka: „Strasznie grzeczne te teksty. Okropnie nudne te scenariusze. Gdzie są epitety? Gdzie jest eskalacja tego,
+co się dzieje w filmie?" Plik z `"tone": "hard"` walidator sprawdza dodatkowo (check_tone). Zasady:
+- **Epitety**: Pani nazywa ją wprost i coraz ostrzej — dziwko, szmato, kurewko, zdziro, obciągaro, dupodajko, spermożerczyni,
+  puszczalska, dziura do ruchania, ich szmata… (nie „suka/suczka" — ta zasada zostaje). Mówi wulgarnie: ruchać, rżnąć,
+  jebać, pierdolić, kutas, cipa/cipka, dupa, gardło, spuszczać się, tryskać.
+- **Eskalacja razem z filmem**: pierwsza ćwiartka — historia i brudne droczenie się (epitety rzadko); środek — wulgarnie,
+  epitet co 2-3 kwestie, akcja nazwana dosadnie; ostatnia tercja — jazda bez hamulców, epitet prawie w każdej kwestii,
+  krótkie, twarde rozkazy, a przy każdym wytrysku szczyt (wytrysk opisany dosadnie i z epitetem). Kolejne wytryski
+  ostrzej niż poprzednie; po dwóch facetach / kolejnej rundzie słowa mocniejsze niż na początku.
+- **Fantazja nadal niesie całość**: premise i łuk z banku mają być mocne (porwanie i przerobienie, burdel za burdelem,
+  bydło, aukcja, kontrakt, programowanie, przymusowa feminizacja — zawsze w ramie „sama tego chciała", patrz „Granica"),
+  a epitety wynikają z historii („szmato z katalogu", „dziwko agencji", „obciągaro prezesa", „towarze").
+- **Polecenia, wyznania, sugestie** też ostre: „Wyznaj na głos: jestem ich szmatą do ruchania." „Lubisz to, dziwko.
+  Lubisz być rżnięta na dwa kutasy." Polecenia twarde i krótkie („Wypnij dupę, szmato. Wyżej.").
+- `"tone": "hard"` = wszystkie warianty; `"tone": {"B": "hard", "C": "hard"}` = tylko te warianty (A zostaje jak był).
+- Walidator: >= 40 % kwestii każdego wariantu wulgarnych, >= 25 % z epitetem, w ostatniej tercji epitetów >= 35 % i
+  >= 1,5x tyle co w pierwszej; polecenia / wyznania / sugestie >= 40 % wulgarne. Reszta zasad (forma żeńska, zgoda,
+  liczba mężczyzn, 18 słów, bez pytań, bez powtórzeń) bez zmian.

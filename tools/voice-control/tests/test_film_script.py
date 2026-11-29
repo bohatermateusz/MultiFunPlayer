@@ -195,6 +195,26 @@ class ScriptedNarration(Server):
         self.c.scene.feed("Film.mp4", 0, True)
         self.assertEqual(self.c.scene.variant, "C")                 # the next viewing goes on after the one chosen
 
+    def test_more_stories_d_and_e_take_turns_and_answer_by_voice(self):
+        script = copy.deepcopy(SCRIPT)
+        for v in "DE":
+            script["variants"][v] = variant(v)
+        script["stories"] = {v: {"premise": f"Historia {v}.", "arc": []} for v in "ABCDE"}
+        with tempfile.TemporaryDirectory() as d:
+            r = ScriptRotation(os.path.join(d, "s.json"))
+            self.assertEqual([r.next("Film", list(script["variants"])) for _ in range(6)], ["A", "B", "C", "D", "E", "A"])
+        self.c.scene = self.tracker(script)
+        self.watch(0, 30)
+        self.assertEqual(self.c.handle("scenariusz D").extra.get("variant"), "D")
+        self.assertIn("Historia D.", self.c.scene and self.c.handle("wariant de").extra["say"])
+        self.assertEqual(self.c.handle("scenariusz piąty").extra.get("variant"), "E")
+        self.assertEqual(self.c.handle("zmień scenariusz").extra.get("variant"), "A")      # after E: back to A
+        out = self.c.handle("scenariusz F")                                                  # this film has no F
+        self.assertEqual(out.extra.get("variant"), "B")
+        self.assertIn("Scenariusza F tu nie ma", out.extra["say"])
+        said = self.watch(30, 260)
+        self.assertEqual([x for _, x in said], [s["line"] for s in script["variants"]["B"] if s["t"] >= 30])
+
     def test_without_a_script_she_narrates_as_before(self):
         self.c.scene = self.tracker(None)
         said = self.watch(150, 260)

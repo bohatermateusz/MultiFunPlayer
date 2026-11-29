@@ -93,7 +93,29 @@ def repeat_target(line):
 SCRIPT_SWITCH = re.compile(r"\b(zmien\w*|inn\w*|nastepn\w*|kolejn\w*|now\w*|przelacz\w*|daj\s+inn\w*)\s+"
                            r"(scenariusz\w*|histori\w*|fantazj\w*|wariant\w*)\b|\b(scenariusz\w*|histori\w*)\s+(zmien\w*|inn\w*|nastepn\w*)\b")
 SWITCH_START = re.compile(r"(zmien|inn|nastepn|kolejn|now|przelacz)\w*$")
-SCRIPT_NAMED = re.compile(r"\b(?:scenariusz|wariant)\s+([abc])\b")
+# "scenariusz B", "wariant de", "scenariusz czwarty", "scenariusz numer 5" (normalized): any variant a film has, A to H
+# (user 2026-11-29: more stories D, E... come from other writers and must be reachable by voice as well)
+SCRIPT_NAMED = re.compile(r"\b(?:scenariusz\w*|wariant\w*)\s+(?:nr\s+|numer\s+)?"
+                          r"([a-h]|be|ce|de|ef|gie|pierwsz\w*|drug\w*|trzec\w*|czwart\w*|piat\w*|szost\w*|siodm\w*|osm\w*|"
+                          r"jeden|dwa|trzy|cztery|piec|szesc|siedem|osiem)\b")
+_VARIANT_WORDS = {"be": "B", "ce": "C", "de": "D", "ef": "F", "gie": "G"}
+_VARIANT_ORDER = ("pierwsz", "drug", "trzec", "czwart", "piat", "szost", "siodm", "osm")
+_VARIANT_COUNT = ("jeden", "dwa", "trzy", "cztery", "piec", "szesc", "siedem", "osiem")
+
+
+def variant_name(word):
+    """the variant a spoken word names: "b" / "be" -> "B", "czwarty" / "cztery" -> "D", else None"""
+    w = (word or "").lower()
+    if w in _VARIANT_WORDS:
+        return _VARIANT_WORDS[w]
+    if len(w) == 1 and "a" <= w <= "h":
+        return w.upper()
+    if w in _VARIANT_COUNT:
+        return "ABCDEFGH"[_VARIANT_COUNT.index(w)]
+    for i, stem in enumerate(_VARIANT_ORDER):
+        if w.startswith(stem):
+            return "ABCDEFGH"[i]
+    return None
 REFUSAL_MARKERS = re.compile(r"\b(nie|nigdy|spierdalaj|spadaj|odwal|odpierdol|pierdol\w*|won|głup\w*|idiot\w*|chuj\w*|"
                              r"no|never|won't|refuse|stupid|fuck\s+off)\b", re.I)
 # "nie" that asks for more, not a refusal: "nie oszczędzaj mnie", "nie przestawaj", "nie zwalniaj"
@@ -770,11 +792,19 @@ class Controller:
         named = SCRIPT_NAMED.search(text)
         if not (SCRIPT_SWITCH.search(text) or named):
             return None
-        want = named.group(1).upper() if named else None
+        want = variant_name(named.group(1)) if named else None
         scene = self.scene
-        name = scene.switch_script(want) if scene is not None and getattr(scene, "script", None) else None
+        script = getattr(scene, "script", None) if scene is not None else None
+        missing = bool(script and want and want not in script.get("variants", {}))
+        name = scene.switch_script(None if missing else want) if script else None
         if name is None:
             line = "Ten film nie ma jeszcze scenariusza. Zostaję przy swoich słowach."
+        elif missing:
+            names = sorted(script["variants"])
+            st = ((script.get("stories") or {}).get(name) or {})
+            line = " ".join(x for x in (f"Scenariusza {want} tu nie ma, są od {names[0]} do {names[-1]}. Biorę {name}.",
+                                        st.get("premise") or "") if x)
+            self._spont_task = None
         else:
             st = ((scene.script.get("stories") or {}).get(name) or {})
             premise = st.get("premise") or scene.script.get("premise") or ""
