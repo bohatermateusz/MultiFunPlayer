@@ -206,6 +206,11 @@ def load_script(path):
             "suggestions": suggestions}
 
 
+# the variant that plays at every viewing of a film that has it (user 2026-11-29: "z defaultu scenariusz G ... chyba, że
+# wyraźnie powiem podczas kontroli głosowej, że chcę inny"); a voice switch holds for that viewing only. None = rotate all.
+PREFERRED_VARIANT = "G"
+
+
 class ScriptRotation:
     """which variant of a film's script plays this time: A, B, C, A, ... per film, kept in a small JSON file"""
 
@@ -225,6 +230,8 @@ class ScriptRotation:
 
     def next(self, film, names):
         names = sorted(names)
+        if PREFERRED_VARIANT in names:   # user 2026-11-29: G, where a film has it, plays every time; others only by voice
+            return PREFERRED_VARIANT
         state = self._load()
         i = int(state.get(film, 0)) if str(state.get(film, 0)).isdigit() else 0
         state[film] = i + 1

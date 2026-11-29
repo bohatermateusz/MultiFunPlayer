@@ -58,6 +58,14 @@ class ScriptFile(unittest.TestCase):
             self.assertEqual(ScriptRotation(state).next("Film", ["A", "B", "C"]), "B")   # after a restart it goes on
             self.assertEqual(ScriptRotation(state).next("Other", ["A", "B", "C"]), "A")
 
+    def test_g_plays_every_time_where_the_film_has_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = ScriptRotation(os.path.join(d, "s.json"))
+            self.assertEqual([r.next("Film", ["A", "B", "C", "G"]) for _ in range(3)], ["G", "G", "G"])
+            r.played("Film", "B", ["A", "B", "C", "G"])          # "scenariusz B" by voice holds for that viewing only
+            self.assertEqual(r.next("Film", ["A", "B", "C", "G"]), "G")
+            self.assertEqual(r.next("Other", ["A", "B", "C"]), "A")   # films without G still rotate
+
 
 class Tracker(unittest.TestCase):
     def setUp(self):
