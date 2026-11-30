@@ -29,7 +29,7 @@ What Pani says in a film, minute by minute: `<film>.script.json` next to the vid
 1. `dossier.py` - one dossier per film (Stash data, frame audit, timeline) into `stories/dossier/` (needs the audit data).
 2. `draft.py` - `scripts/bank_by_theme.json` (every bank theme with its lines, from commands.json + lines_pool.json) and
    `scripts/drafts/<stem>.json` (the slots: a line every 30 s, a slot 8 s before and 1 s after every cum, act and screen).
-3. Write `scripts/out/<stem>.script.json` by the rules in `BRIEF.md` (feminine address, consent frame, cast size, no
+3. Write `scripts/out/<stem>.script.json` by the rules in `BRIEF.md` (feminine address, cast size, no
    repeats, each variant its own fantasy family, orders / confessions / suggestions).
 4. `python3 validate_script.py [out/<stem>.script.json ...]` - must say OK for every file (exit 1 otherwise).
 5. `python publish.py [stem ...]` (Windows Python) - copies to the share and compares every copy byte for byte

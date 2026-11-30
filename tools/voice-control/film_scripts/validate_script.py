@@ -13,10 +13,7 @@ BANNED = re.compile(r"(maszyn|dildo|silnik|launcher|\btryb\b|skrypt|\bsuk[aię]\
 MEN1 = re.compile(r"\b(dwóch|dwaj|obaj|obu|trzech|czterech|wszyscy|kolejka|kolejce|ekipa|oni dwaj)\b", re.I)
 MEN2 = re.compile(r"\b(trzech|czterech|pięciu|kolejka|kolejce|cała ekipa|wszyscy trzej)\b", re.I)
 ACTS = {"oral", "both", "rear", "lick", "none"}
-# 2026-11-28: the fantasy always stays her own choice (consensual role play): no drugging, no broken "no"
-EXCLUDED = {"naćpali cię", "odurzona nimi", "odurzana z wyboru", "we mgle", "nienasyceni", "nikt nie pytał", "ciało zdradza",
-            "przełamana", "przeprogramowanie", "ich narkotyk"}
-NOCONSENT = re.compile(r"(naćpa|narkoty|tabletk|dosypa|odurz|pigułk|wbrew (twojej )?woli|bez (twojej )?zgody|nikt cię nie pytał o zgodę|twoje .?nie.? nic nie znaczy|siłą|zmusz)", re.I)
+# 2026-11-30 (user): no consent frame any more - drugging, blackmail, coercion and trafficking themes are allowed
 KINDS = {"line", "plot", "act", "cum_soon", "cum"}
 # 2026-11-28 (user: "A/B/C mialy byc zupelnie inne"): every variant is its own fantasy from a different family of the bank
 import difflib
@@ -79,7 +76,6 @@ def check_extras(d, err, men, seen):
             if '?' in line: err.append(f"{tag}: no questions: {line}")
             if MASC.search(line): err.append(f"{tag}: not feminine: {line}")
             if BANNED.search(line): err.append(f"{tag}: banned word: {line}")
-            if NOCONSENT.search(line): err.append(f"{tag}: no-consent / drug wording: {line}")
             if men == 1 and MEN1.search(line): err.append(f"{tag}: one man in the film: {line}")
             if men == 2 and MEN2.search(line): err.append(f"{tag}: two men in the film: {line}")
             if line.lower() in seen: err.append(f"{tag}: said twice in the film: {line}")
@@ -151,7 +147,6 @@ def check_stories(d, err):
         if not 4 <= len(arc) <= 6: err.append(f"stories.{name}.arc: 4-6 bank themes, got {len(arc)}")
         for a in arc:
             if a not in BANK: err.append(f"stories.{name}.arc theme not in bank: {a}")
-            if a in EXCLUDED: err.append(f"stories.{name}.arc theme excluded: {a}")
         if sum(FAMILY.get(a) == f for a in arc) < (1 if name == 'A' else 2): err.append(f"stories.{name}: >= 2 arc themes must be from its family {f}")
         slots = V.get(name) or []
         if slots and sum(str(x.get('theme') or '').lower() in arc for x in slots) < 0.5 * len(slots):
@@ -196,7 +191,6 @@ def check(path):
     if not 4 <= len(arc) <= 6: err.append(f"arc: 4-6 bank themes, got {len(arc)}")
     for a in arc:
         if a.lower() not in BANK: err.append(f"arc theme not in bank: {a}")
-        if a.lower() in EXCLUDED: err.append(f"arc theme excluded (no consent / drugs): {a}")
     men = (d.get('cast') or {}).get('men')
     if not isinstance(men, int): err.append("cast.men must be an int")
     V = d.get('variants') or {}
@@ -214,8 +208,6 @@ def check(path):
             th = str(s.get('theme') or '')
             if not line: err.append(f"{tag}: empty line"); continue
             if name in CORE and th.lower() not in BANK: err.append(f"{tag}: theme not in bank: {th}")
-            if th.lower() in EXCLUDED: err.append(f"{tag}: theme excluded (no consent / drugs): {th}")
-            if NOCONSENT.search(line): err.append(f"{tag}: no-consent / drug wording: {line}")
             if th.lower() in {a.lower() for a in ((d.get('stories') or {}).get(name) or {}).get('arc') or arc}: in_arc += 1
             n += 1
             seen[line.lower()] += 1

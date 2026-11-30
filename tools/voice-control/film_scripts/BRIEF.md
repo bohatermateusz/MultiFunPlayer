@@ -14,12 +14,8 @@ Do tego każdy wariant (A, B i C) dostaje własne polecenia, wyznania i sugestie
 A = agencja (handel i dostawa), B = asystentka prezesa (dom, służba, rola), C = hipnoza i słowo-klucz (umysł i programowanie).
 Zobacz `stories`, `variants.B/C`, `orders`, `confessions`, `suggestions`. Nie kopiuj jego historii ani kwestii — pisz pod swój film.
 
-## Granica (bezwzględnie)
-To fantazja odgrywana za zgodą: Analena SAMA tego chce — sama się zgłosiła, sama zamówiła, sama poprosiła o hipnozę, sama
-podpisała, sama wsiadła. Każdy motyw porwania / handlu / sprzedaży / przemiany / programowania opowiadaj w tej ramie.
-Nigdy: odurzanie (tabletki, dosypywanie, narkotyki), łamanie jej „nie", przymus siłą, brak zgody, nic o wieku poniżej 18,
-słowo „dziewczynka". Motywy wyłączone: naćpali cię, odurzona nimi, odurzana z wyboru, we mgle, nienasyceni, ich narkotyk,
-nikt nie pytał, ciało zdradza, przełamana, przeprogramowanie. Walidator to sprawdza.
+## Granica
+Nigdy: nic o wieku poniżej 18, słowo „dziewczynka". Walidator to sprawdza.
 
 ## Materiał
 - `out/<stem>.script.json` — plik filmu: `variants.A` (NIE ZMIENIAJ ani słowa) i `stories.A` (już wpisane, nie zmieniaj).
@@ -107,5 +103,5 @@ co się dzieje w filmie?" Plik z `"tone": "hard"` walidator sprawdza dodatkowo (
   Lubisz być rżnięta na dwa kutasy." Polecenia twarde i krótkie („Wypnij dupę, szmato. Wyżej.").
 - `"tone": "hard"` = wszystkie warianty; `"tone": {"B": "hard", "C": "hard"}` = tylko te warianty (A zostaje jak był).
 - Walidator: >= 40 % kwestii każdego wariantu wulgarnych, >= 25 % z epitetem, w ostatniej tercji epitetów >= 35 % i
-  >= 1,5x tyle co w pierwszej; polecenia / wyznania / sugestie >= 40 % wulgarne. Reszta zasad (forma żeńska, zgoda,
+  >= 1,5x tyle co w pierwszej; polecenia / wyznania / sugestie >= 40 % wulgarne. Reszta zasad (forma żeńska,
   liczba mężczyzn, 18 słów, bez pytań, bez powtórzeń) bez zmian.
