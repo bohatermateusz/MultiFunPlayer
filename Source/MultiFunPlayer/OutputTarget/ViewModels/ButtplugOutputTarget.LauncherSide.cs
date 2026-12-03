@@ -132,6 +132,32 @@ internal sealed partial class ButtplugOutputTarget
         SignalMediaStatus();
     }
 
+    // User 2026-12-01: a launcher's role changed by hand in "Device roles" was undone by the next reconnect (the switch
+    // said "both rear"). The switch now follows the hand: the roles of the launchers name the mode they amount to
+    // (each on its own side = default, each on the other = swapped, both front / both rear).
+    private void AdoptLauncherModeFromRoles()
+    {
+        var launchers = AvailableDevices.ToList().Where(IsLauncher)
+                                        .Select(d => (role: RoleOf(d), mac: SideFromDisplayName(d.DisplayName)))
+                                        .Where(x => x.mac is HismithSide.Front or HismithSide.Rear)
+                                        .ToList();
+        if (launchers.Count == 0)
+            return;
+
+        static HismithSide Other(HismithSide? s) => s == HismithSide.Front ? HismithSide.Rear : HismithSide.Front;
+        LauncherMode? mode = launchers.All(x => x.role == x.mac) ? LauncherMode.Default
+                           : launchers.All(x => x.role == Other(x.mac)) ? LauncherMode.Swapped
+                           : launchers.All(x => x.role == HismithSide.Front) ? LauncherMode.Front
+                           : launchers.All(x => x.role == HismithSide.Rear) ? LauncherMode.Rear
+                           : null;
+        if (mode is not { } m || m == _launcherMode)
+            return;
+        _launcherMode = m;
+        Logger.Info("Lube Launchers: {0} (set by hand in Device roles)", m);
+        NotifyLauncherSideChanged();
+        SignalMediaStatus();
+    }
+
     private HismithSide LauncherRole(ButtplugDevice device)
     {
         var byMac = SideFromDisplayName(device.DisplayName) ?? HismithSide.Both;

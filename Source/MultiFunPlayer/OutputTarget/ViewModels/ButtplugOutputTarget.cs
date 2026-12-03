@@ -197,6 +197,10 @@ internal sealed partial class ButtplugOutputTarget : AsyncAbstractOutputTarget
     // second "1" would never reach the launcher. "1" squirts, "0" does nothing but resets that state.
     private async Task FireLubeLauncherAsync()
     {
+        // which launchers a shot reaches, in the log: the side switch is checked by it (user, 2026-12-01)
+        var targets = AvailableDevices.ToList().Where(d => GetQuickActuators(SprayDescription).Any(a => d.ScalarActuators.Contains(a)))
+                                      .Select(d => $"{DeviceKey(d)} ({RoleOf(d)})").ToList();
+        Logger.Info("Lube Launcher shot, side {0}: {1}", _sideScope.Value?.ToString() ?? "any", targets.Count > 0 ? string.Join(", ", targets) : "no launcher");
         await SendQuickActuatorsAsync(SprayDescription, 1, 1);
         await Task.Delay(150);
         await SendQuickActuatorsAsync(SprayDescription, 0, 1);
@@ -372,6 +376,7 @@ internal sealed partial class ButtplugOutputTarget : AsyncAbstractOutputTarget
     private double _hismithSequenceRemaining;
     private int _hismithSequenceSeconds = 120;
     private volatile bool _forceResend;
+    private volatile bool _disposing;    // the app is closing: RunAsync must not wait for the UI thread, which waits for it
     private volatile bool _hismithSequenceExiting;
     private Task _hismithExitTask;
     private volatile bool _hismithStartPending;
@@ -689,6 +694,8 @@ internal sealed partial class ButtplugOutputTarget : AsyncAbstractOutputTarget
         void OnDeviceRemoved(ButtplugDevice device)
         {
             Logger.Info($"Device removed: \"{device.Name}\" #{device.Index}{(string.IsNullOrWhiteSpace(device.DisplayName) ? "" : $" ({device.DisplayName})")}");
+            if (_disposing)
+                return;                                  // closing: not lost, and Remove() would wait for the UI thread that waits for us
             lock (_lostDevices)
                 _lostDevices.Add(DeviceKey(device));     // it went away in the middle of a session: scanned for until it is back
 
@@ -705,6 +712,9 @@ internal sealed partial class ButtplugOutputTarget : AsyncAbstractOutputTarget
                 if (_lostDevices.Remove(DeviceKey(device)))
                     Logger.Info("Device \"{0}\" is back", DeviceKey(device));
             RebindByName(device);
+            lock (_knownDevices)
+                if (_knownDevices.Add(DeviceKey(device)))
+                    Logger.Info("Device \"{0}\" is known from now on: looked for whenever it is missing", DeviceKey(device));
             AvailableDevices.Add(device);
             SyncLauncherScript(device);      // a Lube Launcher follows the shot script of its side (front / rear)
             NotifyOfPropertyChange(nameof(HasMachineSideSwitch));
@@ -775,7 +785,10 @@ internal sealed partial class ButtplugOutputTarget : AsyncAbstractOutputTarget
 
         StopHismithSequence(sendToDevice: false);
         ResetHismithMode();
-        AvailableDevices.Clear();
+        // Clear() notifies the view synchronously on the UI thread. On close (2026-12-01) the UI thread sits in Dispose()
+        // waiting for this task, so the two waited for each other and MultiFunPlayer never exited: skip it then.
+        if (!_disposing)
+            AvailableDevices.Clear();
     }
 
     private async Task FixedUpdateAsync(ButtplugClient client, CancellationToken token)
@@ -1020,8 +1033,43 @@ internal sealed partial class ButtplugOutputTarget : AsyncAbstractOutputTarget
     // A device that dropped out in the middle of a session (2026-11-26: the front Lube Launcher at 09:07, gone for the
     // rest of it - the engine only looks for devices while a scan runs, and a scan ran only on connect): a new scan
     // every LostDeviceScanSeconds until every lost device is back.
+    // User 2026-12-01: a machine switched off and on again (a short break) comes back by itself, also when it was off
+    // when MultiFunPlayer started, after a manual Connect and after an engine restart: every device that has ever been
+    // here is "known" (kept with the settings) and looked for while it is missing.
     private const int LostDeviceScanSeconds = 20;
     private readonly HashSet<string> _lostDevices = [];
+    private readonly HashSet<string> _knownDevices = [];
+
+    private string[] MissingKnownDevices()
+    {
+        var here = AvailableDevices.ToList().Select(DeviceKey).ToHashSet();
+        lock (_knownDevices)
+            return [.. _knownDevices.Where(k => !here.Contains(k)).Order()];
+    }
+
+    private void SaveKnownDevices(JObject settings)
+    {
+        lock (_knownDevices)
+            settings["KnownDevices"] = new JArray(_knownDevices.Order());
+    }
+
+    private void LoadKnownDevices(JObject settings)
+    {
+        lock (_knownDevices)
+        {
+            if (settings["KnownDevices"] is JArray known)
+            {
+                foreach (var key in known.Values<string>().Where(k => !string.IsNullOrWhiteSpace(k)))
+                    _knownDevices.Add(key);
+                return;
+            }
+
+            // the first start with this list: the Hismith devices of the map (S2, both Lube Launchers) - not every row,
+            // or a toy left in the drawer would keep the scan running all session
+            foreach (var row in DeviceSettings.ToList().Where(r => r.DeviceName?.StartsWith("Hismith", StringComparison.OrdinalIgnoreCase) == true))
+                _knownDevices.Add($"{row.DeviceName}#{row.DeviceIndex}");
+        }
+    }
 
     private async Task RescanLostDevicesAsync(CancellationToken token)
     {
@@ -1031,15 +1079,20 @@ internal sealed partial class ButtplugOutputTarget : AsyncAbstractOutputTarget
             while (!token.IsCancellationRequested)
             {
                 await Task.Delay(TimeSpan.FromSeconds(LostDeviceScanSeconds), token);
-                string[] lost;
-                lock (_lostDevices)
-                    lost = [.. _lostDevices];
-                if (lost.Length == 0 || IsScanBusy || _scanSemaphore == null || _scanSemaphore.CurrentCount != 0)
+                var lost = MissingKnownDevices();
+                if (lost.Length == 0)
+                {
+                    if (logged != "")
+                        Logger.Info("Every known device is here");
+                    logged = "";
+                    continue;
+                }
+                if (IsScanBusy || _scanSemaphore == null || _scanSemaphore.CurrentCount != 0)
                     continue;
 
                 var names = string.Join(", ", lost);
                 if (names != logged)
-                    Logger.Info("Scanning for the lost device(s) every {0} s until back: {1}", LostDeviceScanSeconds, logged = names);
+                    Logger.Info("Scanning for the missing device(s) every {0} s until back: {1}", LostDeviceScanSeconds, logged = names);
                 _scanSemaphore.Release();
             }
         }
@@ -1223,6 +1276,7 @@ internal sealed partial class ButtplugOutputTarget : AsyncAbstractOutputTarget
 
     protected override void Dispose(bool disposing)
     {
+        _disposing = true;
         base.Dispose(disposing);
 
         // the UDP listener must go, or the port stays taken when this output is removed and re-added

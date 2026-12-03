@@ -463,6 +463,7 @@ class SceneTracker:
         self.rotation = rotation or ScriptRotation()
         self.script, self.variant, self.script_slots = None, None, []   # the minute script and the variant playing
         self._script_done = set()         # indexes of the variant's slots said (or let pass) in this viewing
+        self._script_pending = set()      # slots whose second came while the film played: kept until said (user 2026-12-01)
         self.strokes = {}
         self._lock = threading.Lock()
         self.path, self.position, self.playing, self.duration = None, 0.0, False, 0.0
@@ -496,21 +497,30 @@ class SceneTracker:
                     self.variant = self.rotation.next(media_stem(path), list(self.script["variants"]))
                     self.script_slots = self.script["variants"][self.variant]
                 self._script_done = set()
+                self._script_pending = set()
                 self._cums = cum_moments(self.timeline)
                 self._done.clear()
                 self._act = self._act_since = self._act_announced = None
                 self._tempo = self._tempo_since = self._tempo_from = None
             elif self._fed_at is not None and abs(float(position) - self._pos(now)) > 5.0:
+                self._script_pending = set()   # a seek: the lines jumped over pass, the ones waiting go with them
                 if float(position) < self._pos(now):
                     # seeking back: what lies ahead can be said again
                     self._done = {k for k in self._done if k[1] < float(position)}
                     self._script_done = {i for i in self._script_done if self.script_slots[i]["t"] < float(position)}
                     self._act_announced = None
                 self._tempo = self._tempo_since = self._tempo_from = None   # a jump is not the machine changing pace
+            jumped = self._fed_at is None or abs(float(position) - self._pos(now)) > 5.0
             self.position, self.playing = float(position), bool(playing)
             if duration:
                 self.duration = float(duration)
             self._fed_at = now
+            if self.playing and not jumped:
+                # user 2026-12-01: a line whose second the film reached while playing is never lost - it waits until she
+                # can say it (after her own line, in his pause), however long that takes
+                for i, slot in enumerate(self.script_slots or []):
+                    if slot["t"] <= self.position and i not in self._script_done and self.position - slot["t"] <= 5.0:
+                        self._script_pending.add(i)
 
     def handle_packet(self, data):
         try:
@@ -626,6 +636,8 @@ class SceneTracker:
                     continue
                 if slot["t"] > pos:
                     return None
+                if i in self._script_pending:
+                    return dict(slot, index=i)      # reached while playing: said however late (user 2026-12-01)
                 if pos - slot["t"] > float(late):
                     self._script_done.add(i)        # too late: it passes
                     continue
@@ -645,12 +657,14 @@ class SceneTracker:
             self.variant, self.script_slots = name, self.script["variants"][name]
             pos = self._pos(self.clock()) if self._fed_at is not None else float(self.position or 0)
             self._script_done = {i for i, s in enumerate(self.script_slots) if s["t"] < pos}
+            self._script_pending = set()
             self.rotation.played(media_stem(self.path or ""), name, names)
             return name
 
     def script_said(self, slot):
         with self._lock:
             self._script_done.add(int(slot["index"]))
+            self._script_pending.discard(int(slot["index"]))
 
     def pending(self):
         """-> the key moment to comment now, or None: {"event": "cum" | "cum_soon" | "act_change", "act", "key"}.
@@ -798,7 +812,7 @@ def preview(target, config="commands.json", stage=2, lang="pl", at=None, samples
                                int(sccfg.get("order_min_gap", 2)), own=script.get("orders", {}).get(name),
                                arc=(script.get("stories", {}).get(name) or {}).get("arc"),
                                confess=script.get("confessions", {}).get(name),
-                               tail_share=float(sccfg.get("reward_tail_share", 0.35)),
+                               tail_share=float(sccfg.get("reward_tail_share", ((n.get("tasks") or {}).get("rewards") or {}).get("tail_share", 0.35))),
                                suggest=script.get("suggestions", {}).get(name)) if sccfg.get("orders", True) else {}
         n_conf = sum(1 for o in orders.values() if o.get("confess"))
         n_sugg = sum(1 for o in orders.values() if o.get("suggest"))

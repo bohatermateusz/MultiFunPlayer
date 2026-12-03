@@ -67,7 +67,7 @@ class TheMachineFollowsTheFilm(Server):
         self.assertIn("Hismith::Mode::Script", actions(self.runs))
         del self.runs[:]
         self.clock.t += 60
-        o = self.say("kochanie, chcę to poczuć na twarzy", request="lube_fire", granted="Łap.")
+        o = self.say("kochanie, chcę poczuć twoją spermę na twarzy", request="lube_fire", granted="Łap.")
         self.assertEqual(o.status, "executed", o.detail)
         self.assertTrue(any("LubeLauncher" in a for a in actions(self.runs)))
 
@@ -79,26 +79,119 @@ class TheMachineFollowsTheFilm(Server):
 
 
 class BothLaunchersBySide(Server):
-    def test_said_as_he_said_it(self):
+    """user 2026-12-01: one vocabulary per device - fucking words + a side move the S2, cum words set the launchers"""
+
+    def steps(self):
+        return [(st["action"].split("::", 1)[-1], st["args"]) for st in self.runs[-1]]
+
+    def test_cum_words_set_the_launchers(self):
         self.c.wake_cfg_optional_for_commands = True
-        for text, side in (("Kochanie, dwa chuje z przodu.", "front"), ("Chcę mieć dwa chuje z przodu.", "front"),
-                           ("dwa chuje na przód", "front"), ("kochanie, dwa chuje na przod", "front"), ("oba chuje do przodu", "front"),
-                           ("dwa chuje do buzi", "front"), ("kochanie, dwa chuje z tyłu", "rear"), ("dwa chuje na tył", "rear"),
-                           ("dwa chuje do dupy", "rear"), ("dwa chuje normalnie", "default")):
+        for text, side in (("Kochanie, sperma z przodu.", "front"), ("sperma z tyłu", "rear"), ("sperma normalnie", "default"),
+                           ("Spuszczaj mi się do dupy.", "rear"), ("spuszczaj mi się oboma chujami w usta", "front"),
+                           ("Kochanie, spuszczaj mi się oboma chujami na twarz.", "front"), ("spuszczajcie mi się od tyłu", "rear"),
+                           ("spuszczaj mi się normalnie", "default"), ("Sperma default.", "default"),
+                           ("sperma tak jak było", "default"), ("Kochanie, sperma tak jak bylo", "default")):
             del self.runs[:]
             self.clock.t += 30
             o = self.c.handle(text)
             self.assertEqual((o.status, o.intent), ("executed", "launchers_" + side), text)
-            self.assertEqual([(st["action"].split("::", 1)[-1], st["args"]) for st in self.runs[-1]],
-                             [("Hismith::LaunchersSide::Set", [side])], text)
+            self.assertEqual(self.steps(), [("Hismith::LaunchersSide::Set", [side])], text)
+        self.clock.t += 30
+        self.assertEqual(self.c.handle("sperma na odwrót").intent, "launchers_swap")
+        self.clock.t += 3
+        self.assertNotEqual(self.c.handle("kochanie, zamień spermę").status, "executed")   # said twice: no swap back
+        for text in ("Spuszczanie się odwrotnie.", "sperma odwrotnie"):
+            self.clock.t += 30
+            self.assertEqual(self.c.handle(text).intent, "launchers_swap", text)
+
+    def test_both_launchers_said_loosely(self):
+        # 2026-12-01 12:09: "Prochanie sperma naprzód z obu chujów" fired instead of moving both launchers
+        self.c.wake_cfg_optional_for_commands = True
+        for text, side in (("Prochanie sperma naprzód z obu chujów.", "front"), ("niech oba chuje strzelają mi do ust", "front"),
+                           ("oba chuje niech się spuszczają do dupy", "rear"), ("obie spermy do tyłu", "rear"),
+                           ("sperma z dwóch chujów do buzi", "front"), ("strzelajcie mi oboma do ust", "front")):
+            del self.runs[:]
+            self.clock.t += 30
+            o = self.c.handle(text)
+            self.assertEqual((o.status, o.intent), ("executed", "launchers_" + side), text)
+        for text in ("zalej mnie od przodu", "spuść mi się do ust", "daj mi spermę do ust", "chcę spermę do ust"):
+            self.clock.t += 30
+            self.assertFalse(str(self.c.handle(text).intent or "").startswith("launchers_"), text)
+
+    def test_fucking_words_move_the_machine_only(self):
+        self.c.wake_cfg_optional_for_commands = True
+        for text, side in (("ruchaj mnie od tyłu", "rear"), ("Ruchaj moje usta.", "front"), ("dymaj mnie oboma chujami z przodu", "front"),
+                           ("Kochanie, dymaj mnie od tyłu oboma chujami.", "rear"), ("pieprz mnie w dupę", "rear"),
+                           ("wyruchaj mi buzię", "front"), ("rżnij mnie od tyłu", "rear")):
+            del self.runs[:]
+            self.clock.t += 30
+            o = self.c.handle(text)
+            self.assertEqual((o.status, o.intent), ("executed", "machine_" + side), text)
+            self.assertEqual(self.steps(), [("Hismith::MachineSide::Set", [side])], text)   # the pace stays
+
+    def test_old_cock_phrases_do_not_touch_the_launchers(self):
+        self.c.wake_cfg_optional_for_commands = True
+        for text in ("dwa chuje do przodu", "oba chuje do tyłu", "zamień chuje", "kochanie, dwa chuje normalnie"):
+            del self.runs[:]
+            self.clock.t += 30
+            o = self.c.handle(text)
+            self.assertFalse(str(o.intent or "").startswith("launchers_"), (text, o.intent))
 
     def test_shots_are_still_shots(self):
+        self.c.wake_cfg_optional_for_commands = True
+        for text in ("spuść mi się do ust", "zalej mnie od tyłu", "ruchaj mnie i spuść się do ust"):
+            self.clock.t += 30
+            o = self.c.handle(text)
+            self.assertFalse(str(o.intent or "").startswith(("launchers_", "machine_")), (text, o.intent))
         from matcher import match
         from test_manners import INTENTS
-        for text, intent in (("spuść się na mnie dwa razy", "lube_two"), ("zalej mnie", "lube_many"), ("zamień chuje", "launchers_swap"),
+        for text, intent in (("spuść się na mnie dwa razy", "lube_two"), ("zalej mnie", "lube_many"), ("sperma odwrotnie", "launchers_swap"),
                              ("maszyna do przodu", "machine_front")):
             m, _ = match(text, INTENTS)
             self.assertEqual(m.intent.id if m else None, intent, text)
+
+
+class TwoCommandsInOneSentence(Server):
+    """2026-12-01 14:06: "Panie, zamień dupę z ustami i wróć do filmu" swapped the machine; the way back was lost"""
+
+    def test_swap_and_back_to_the_film(self):
+        self.c.wake_cfg_optional_for_commands = True
+        del self.runs[:]
+        o = self.c.handle("Panie, zamień dupę z ustami i wróć do filmu.")
+        self.assertEqual(o.intent, "machine_toggle")
+        actions = [st["action"] for run in self.runs for st in run]
+        self.assertTrue(any("MachineSide::Toggle" in a for a in actions), actions)
+        self.assertTrue(any("Mode::Script" in a for a in actions), actions)
+
+    def test_the_partial_ran_the_swap_the_final_brings_the_film_back(self):
+        del self.runs[:]
+        self.c.handle_partial("i1", "Kochanie, zamień dupę z ustami")
+        o = self.c.handle_final("i1", "Kochanie, zamień dupę z ustami i wróć do filmu.")
+        actions = [st["action"] for run in self.runs for st in run]
+        self.assertEqual(sum("MachineSide::Toggle" in a for a in actions), 1, actions)      # swapped once
+        self.assertTrue(any("Mode::Script" in a for a in actions), actions)
+        self.assertEqual(o.extra.get("and_back_to_film"), "executed")
+
+
+class EasingOffNeedsHisWords(Server):
+    """2026-12-01 12:49: "Ja." and "Student to Mietek." were read as calm (slower x2, shallower) and the machine ran under
+    the film for an hour; easing off still needs no command phrase, but it needs words that ask for it"""
+
+    def test_noise_read_as_calm_moves_nothing(self):
+        self.c.persona_cfg.update(base_p=1.0, base_p_overrides={}, step_p_overrides={})
+        for text in ("Ja.", "kochanie, student to Mietek.", "kochanie, chciała tego"):
+            del self.runs[:]
+            o = self.say(text, request="calm", line_if_granted="Spokojnie.")
+            if text.startswith("kochanie"):
+                self.assertEqual(o.extra.get("ease_request_dropped") or o.extra.get("guess_dropped"), "calm", text)
+            self.assertFalse([st for run in self.runs for st in run if "Slower" in st["action"] or "Shallower" in st["action"]], text)
+
+    def test_his_own_words_still_ease_off(self):
+        self.c.persona_cfg.update(base_p=1.0, base_p_overrides={}, step_p_overrides={})
+        for text in ("kochanie, to jest zbyt mocne dla mnie", "kochanie, za szybko, boli", "kochanie, daj mi chwilę przerwy"):
+            del self.runs[:]
+            o = self.say(text, request="calm", line_if_granted="Spokojnie.")
+            self.assertNotIn("ease_request_dropped", o.extra, text)
 
 
 class SheTellsTheScenarios(Server):

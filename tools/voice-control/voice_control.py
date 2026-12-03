@@ -395,6 +395,14 @@ def keep_console(path, max_bytes=5_000_000):
 
 
 def main():
+    # Polish letters in what it prints ("zamień chuje") must not crash it when the output is a pipe or a file: there
+    # Windows Python writes cp1252 and "ń" raised UnicodeEncodeError after the command had already been sent
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
     def add_options(parser, suppress):
         # the options work before and after the command name: "--dry-run run" and "run --dry-run"
         d = {"default": argparse.SUPPRESS} if suppress else {}
@@ -802,8 +810,10 @@ def main():
                         if manager["m"] is not None and manager["m"].mode == "agents":
                             continue                 # the agent speaks for her: narration goes through its proxy
                         paused = controller.film_paused()
-                        if paused and not was_paused["v"]:
+                        reads = ((controller.persona_cfg.get("narration") or {}).get("while_paused") or {}).get("enabled", True)
+                        if paused and not was_paused["v"] and not reads:
                             voice.interrupt()        # the film stopped: her line stops too, mid-sentence
+                        # (user 2026-12-03: with while_paused she reads on in the pause - her line is finished)
                         was_paused["v"] = paused
                         if not args.no_narration:
                             controller.scene_moment() or controller.idle_narration()   # a key moment in the video first

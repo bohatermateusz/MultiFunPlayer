@@ -223,6 +223,202 @@ class ScriptedNarration(Server):
         said = self.watch(30, 260)
         self.assertEqual([x for _, x in said], [s["line"] for s in script["variants"]["B"] if s["t"] >= 30])
 
+    def step(self, pos, busy=False, speaking=False):
+        """one second of the film; -> her script line said in it, or None"""
+        self.clock.t += 1
+        self.c.scene.feed("Film.mp4", pos, True)
+        self.c.busy = lambda: busy
+        if speaking:
+            self.c.heard_voice()
+        return self.c.scene_moment()
+
+    def test_a_line_waits_while_she_speaks_and_is_never_lost(self):
+        # user 2026-12-01: her answer ran over the slot at 20 s for 30 s - the line comes after it, not dropped
+        self.c.scene = self.tracker(SCRIPT)
+        self.c._heat, self.c._heat_last = 15.0, self.clock.t
+        said = [(pos, self.step(pos, busy=18 <= pos < 50)) for pos in range(0, 60)]
+        said = [(p, x) for p, x in said if x]
+        self.assertEqual(said, [(50, "A: wciągnęli cię do vana.")])
+
+    def test_it_goes_in_his_pause_never_over_him(self):
+        self.c.scene = self.tracker(SCRIPT)
+        self.c._heat, self.c._heat_last = 15.0, self.clock.t
+        said = []
+        for pos in range(0, 40):
+            line = self.step(pos, speaking=15 <= pos < 35)   # he talks to himself from 15 s to 35 s
+            if pos == 35:
+                self.c.voice_stopped()
+            if line:
+                said.append(pos)
+        self.assertEqual(len(said), 1)
+        self.assertTrue(36 <= said[0] <= 38, said)          # 1.5 s after he stopped, the line from 20 s
+
+    def test_a_seek_forward_lets_the_jumped_lines_pass(self):
+        self.c.scene = self.tracker(SCRIPT)
+        self.c._heat, self.c._heat_last = 15.0, self.clock.t
+        self.step(0)
+        said = [x for x in (self.step(pos) for pos in range(100, 110)) if x]
+        self.assertEqual(said, [])                           # 20 s and 70 s were jumped over: no flood
+
+    def test_his_talk_gets_no_answer_but_commands_run(self):
+        # user 2026-12-01: he says affirmations to himself; during a scripted film she only listens, his commands run
+        self.c.scene = self.tracker(SCRIPT)
+        self.step(0)
+        self.assertTrue(self.c._script_on())
+        o = self.say("kochanie, jestem ich własnością", request="none", line_if_granted="Tak, jesteś.")
+        self.assertEqual(o.status, "ignored")
+        self.assertFalse(o.extra.get("say"))
+        self.c.persona_cfg.update(base_p=1.0, base_p_overrides={}, step_p_overrides={})   # as in commands.json: granted
+        o = self.say("kochanie, szybciej", request="faster")
+        self.assertEqual((o.intent, o.status), ("faster", "confirm"))           # in the film: asked first (2026-12-01)
+        self.assertEqual(o.extra["say"], "Czy na pewno chcesz wyjść z trybu filmu?")
+        o = self.say("tak")
+        self.assertEqual((o.intent, o.status), ("faster", "executed"))
+        self.c.scene = self.tracker(None)                     # a film without a script: she answers as before
+        self.c.scene.feed("Film.mp4", 0, True)
+        self.assertEqual(self.say("kochanie, jestem ich własnością", request="none", line_if_granted="Tak, jesteś.").status, "talk")
+
+    def test_leaving_the_film_asks_first(self):
+        # user 2026-12-01: in the film nothing leaves it without "Czy na pewno chcesz wyjść z trybu filmu?" - "tak"
+        self.c.persona_cfg.update(base_p=1.0, max_p=1.0, base_p_overrides={}, step_p_overrides={})
+        self.c.persona_cfg["manners"] = dict(self.c.persona_cfg["manners"], politeness_factor=1.0)
+        self.c.scene = self.tracker(SCRIPT)
+        self.step(0)
+        moves = lambda: [st["action"] for run in self.runs for st in run if "Speed" in st["action"] or "Depth" in st["action"]]
+        del self.runs[:]
+        o = self.say("kochanie, szybciej", request="faster")
+        self.assertEqual(o.status, "confirm")
+        self.assertEqual(self.say("nie").status, "cancelled")              # no: the film goes on
+        self.assertEqual(moves(), [])
+        del self.runs[:]
+        self.assertEqual(self.say("kochanie, głębiej", request="deeper").status, "confirm")
+        self.assertEqual(self.say("tak").status, "executed")
+        self.assertTrue(moves())
+        del self.runs[:]
+        self.assertEqual(self.say("kochanie, szybciej", request="faster").status, "executed")   # left: no more asking
+        self.say("kochanie, wróć do filmu", request="script")              # back on the film: asked again from here
+        self.c.scene.feed("Film.mp4", 30, True)                             # (MFP reports the film every second)
+        self.assertTrue(self.c.in_film())
+        o = self.say("trąbka")                                              # the safe word never waits
+        self.assertEqual((o.intent, o.status), ("halt", "executed"))
+
+    def test_noise_does_not_answer_the_film_question(self):
+        # 2026-12-02: "Bistockalefastu", "Atención" (the film) and "A mnie nic nie możesz zrobić" cancelled the question
+        # 1-5 s after she asked; only tak / nie answer it, her own echo never, another command drops it and runs
+        self.c.persona_cfg.update(base_p=1.0, max_p=1.0, base_p_overrides={}, step_p_overrides={})
+        self.c.persona_cfg["manners"] = dict(self.c.persona_cfg["manners"], politeness_factor=1.0)
+        self.c.scene = self.tracker(SCRIPT)
+        self.step(0)
+        moves = lambda: [st["action"] for run in self.runs for st in run if "Speed" in st["action"]]
+        del self.runs[:]
+        self.assertEqual(self.say("kochanie, szybciej", request="faster").status, "confirm")
+        for noise in ("Bistockalefastu.", "Atención.", "A mnie nic nie możesz zrobić.", "Czy na pewno chcesz wyjść z trybu filmu?"):
+            self.assertEqual(self.say(noise, request="none").status, "ignored", noise)
+        self.assertEqual(moves(), [])
+        self.assertEqual(self.say("tak").status, "executed")
+        self.assertTrue(moves())
+        self.say("kochanie, wróć do filmu", request="script")              # back on the film: asked again
+        self.c.scene.feed("Film.mp4", 30, True)
+        self.assertEqual(self.say("kochanie, wolniej", request="slower").status, "confirm")
+        o = self.say("trąbka")                                              # a command of its own: the question goes
+        self.assertEqual((o.intent, o.status), ("halt", "executed"))
+        self.assertIsNone(self.c._pending)
+
+    def test_the_film_question_runs_out_quietly(self):
+        self.c.persona_cfg.update(base_p=1.0, max_p=1.0, base_p_overrides={}, step_p_overrides={})
+        self.c.persona_cfg["manners"] = dict(self.c.persona_cfg["manners"], politeness_factor=1.0)
+        self.c.scene = self.tracker(SCRIPT)
+        self.step(0)
+        del self.runs[:]
+        self.assertEqual(self.say("kochanie, szybciej", request="faster").status, "confirm")
+        self.clock.t += 16
+        self.c.scene.feed("Film.mp4", 16, True)
+        self.assertNotEqual(self.say("tak").status, "executed")            # too late: nothing leaves the film
+        self.assertFalse([st for run in self.runs for st in run if "Speed" in st["action"]])
+
+    def paused_watch(self, at, seconds):
+        """the film plays to `at`, then stays paused there for `seconds` (MFP reports it every second)"""
+        self.watch(0, at)
+        out = []
+        for _ in range(seconds):
+            self.clock.t += 1
+            self.c.scene.feed("Film.mp4", at, False)
+            self.c._narration_due = self.clock.t
+            self.c._last_line = self.clock.t - 100
+            line = self.c.scene_moment() or self.c.idle_narration()
+            if line:
+                out.append(line)
+        return out
+
+    def test_paused_she_reads_the_bank(self):
+        # user 2026-12-03: the film stopped - she goes on from the bank of fantasies, not the script
+        self.c.scene = self.tracker(SCRIPT)
+        said = self.paused_watch(90, 30)
+        self.assertTrue(said)
+        slots = {x["line"] for v in SCRIPT["variants"].values() for x in v}
+        self.assertFalse(set(said) & slots)                       # the minute lines wait for their time
+        self.assertTrue(all(" | " in x for x in said), said)      # bank lines ("<theme> | ...")
+        self.c.scene.feed("Film.mp4", 91, True)                    # playing again: only the script
+        rest = self.watch(91, 260)
+        self.assertEqual([x for _, x in rest], [s["line"] for s in SCRIPT["variants"]["A"][2:]])
+
+    def test_switch_to_the_bank_and_back_by_voice(self):
+        self.c.scene = self.tracker(SCRIPT)
+        self.watch(0, 30)
+        o = self.say("przełącz na bank fantazji")
+        self.assertEqual((o.intent, o.extra["say"]), ("source_switch", "Dobrze. Teraz bank fantazji."))
+        said = [x for _, x in self.watch(30, 130)]
+        self.assertTrue(said)
+        self.assertFalse(set(said) & {x["line"] for x in SCRIPT["variants"]["A"]})   # the film plays, the bank speaks
+        o = self.say("kochanie, przełącz na scenariusz")
+        self.assertEqual((o.intent, o.extra["say"]), ("source_switch", "Dobrze. Wracam do scenariusza."))
+        rest = [x for _, x in self.watch(130, 260)]
+        self.assertEqual(rest, [s["line"] for s in SCRIPT["variants"]["A"][2:]])   # from this minute, nothing caught up
+        self.c.scene.feed("Film.mp4", 131, False)
+        self.assertEqual(self.say("przełącz na bank").intent, "source_switch")       # while paused too
+
+    def test_a_seek_back_brings_new_lines(self):
+        # user 2026-12-03: seeking back (or the film again) - something new each time, not the same lines
+        self.c.scene = self.tracker(SCRIPT)
+        first = [x for _, x in self.watch(0, 100)]
+        self.assertEqual(first, ["A: wciągnęli cię do vana.", "A: ssiesz, bo z faceta nic nie zostało."])
+        self.c.scene.feed("Film.mp4", 0, True)                     # back to the start
+        again = [x for _, x in self.watch(0, 100)]
+        self.assertEqual(len(again), 2)
+        self.assertFalse(set(again) & set(first), again)
+        self.assertTrue(all(x[1] == ":" and x[0] in "BC" for x in again), again)   # the other variants' lines there
+        self.c.scene.feed("Film.mp4", 0, True)
+        third = [x for _, x in self.watch(0, 100)]
+        self.assertFalse(set(third) & (set(first) | set(again)), third)
+
+    def test_paused_silence_when_switched_off(self):
+        self.c.persona_cfg["narration"]["while_paused"] = {"enabled": False}
+        self.c.scene = self.tracker(SCRIPT)
+        self.assertEqual(self.paused_watch(90, 30), [])
+
+    def test_in_a_scripted_film_moans_are_answered_once_per_4_minutes_and_no_nudges(self):
+        self.c.scene = self.tracker(SCRIPT)
+        self.watch(0, 30)
+        answered = 0
+        for _ in range(60):                                       # 5 minutes of "Mhm." every 5 s
+            self.clock.t += 5
+            self.c.scene.feed("Film.mp4", 30, True)
+            o = self.say("Mhm.")
+            answered += o is not None and getattr(o, "status", "") == "talk"
+        self.assertEqual(answered, 2)                            # at 0 and after 240 s
+        self.c._last_user = self.clock.t - 60
+        self.assertIsNone(self.c.idle_nudge())
+
+    def test_her_own_plans_do_not_leave_the_film(self):
+        self.c.scene = self.tracker(SCRIPT)
+        self.step(0)
+        del self.runs[:]
+        self.c._run_raw([{"action": "{target}::Hismith::Speed::Faster", "args": []},
+                         {"action": "{target}::Hismith::LubeLauncher::Fire", "args": []}])
+        actions = [st["action"] for run in self.runs for st in run]
+        self.assertFalse([a for a in actions if "Speed" in a])               # her "mocniej" reward: dropped in the film
+        self.assertTrue([a for a in actions if "LubeLauncher" in a])         # her shot stays
+
     def test_without_a_script_she_narrates_as_before(self):
         self.c.scene = self.tracker(None)
         said = self.watch(150, 260)

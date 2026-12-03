@@ -23,6 +23,19 @@ Intiface Central: it is the stock engine (no S2 / Lube Launcher fork support) an
 * `start.sh` (WSL, root): loads the firmware, `btusb`, `bluetoothd`, powers the adapter on and runs
   the engine on port 12345. Expects the engine at `/home/lightsaber/buttplug-engine/intiface-engine`.
 
+## It heals itself (2026-12-01)
+
+A machine switched off and on, the engine crashing or restarted: everything comes back on its own, usually in 10-30 s.
+
+* `start.sh` runs the engine in a loop: if it stops, it starts again after 3 s. Running the bat again replaces the old
+  loop. The engine's output is also kept in `~/buttplug-engine/engine.log`.
+* BLE healer (in `start.sh`): when the engine reports `Device errored while trying to connect` (BlueZ kept a dead
+  connection attempt: `Operation already in progress`, `InvalidEndpoint`), every toy of `user-device-config.json` that is
+  not connected is removed from BlueZ (`BLE healer: cleared <MAC>` in engine.log), so the next scan connects it afresh.
+* MultiFunPlayer remembers every device that has ever connected (`KnownDevices` in its settings) and scans every 20 s
+  while one of them is missing - also when it was off at start, after a manual Connect and after an engine restart.
+  MultiFunPlayer itself reconnects to the engine by auto-connect.
+
 ## One-time setup (done on 2026-11-17)
 
 1. `winget install dorssel.usbipd-win`, then as administrator: `usbipd bind --busid <busid of 0bda:a725>`

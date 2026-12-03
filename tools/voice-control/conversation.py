@@ -101,6 +101,7 @@ class LiveLoop:
         self.last_outcome = None
         stt.on_partial, stt.on_final = self.on_partial, self.on_final
         stt.on_speech_start = self.on_speech_start
+        stt.on_speech_stop = self.on_speech_stop
         stt.on_error = lambda err: self.account_trouble(json.dumps(err, ensure_ascii=False) if not isinstance(err, str) else err)
 
     # ---- microphone ------------------------------------------------------------------------------------
@@ -168,6 +169,8 @@ class LiveLoop:
             self._speech_at = now
             if not sent:
                 self.on_speech_start()
+        elif was and not self.detector.in_speech and not sent:
+            self.on_speech_stop()
         if not sent:
             # the realtime session is down: the local detector cuts utterances and the batch model transcribes them
             self._unheard = None
@@ -232,6 +235,12 @@ class LiveLoop:
             pass
         if self.headphones and self.interrupt_on_speech:
             self.voice.interrupt()          # only with live.interrupt_on_speech: by default your voice never cuts her off
+
+    def on_speech_stop(self):
+        try:
+            self.c.voice_stopped()          # your pause: the moment for her script line
+        except AttributeError:
+            pass
 
     def _screen(self, text):
         """the text to act on: a hallucination is dropped (None), except that the safe word in it still stops everything;

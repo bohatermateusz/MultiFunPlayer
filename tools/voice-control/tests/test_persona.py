@@ -118,7 +118,7 @@ class PersonaTests(unittest.TestCase):
         self.c.rng = random.Random(0)
         self.c.persona_cfg = dict(CFG["persona"], manners=NOMANNERS, base_p=0.0, step_p=0.0, confession_p=0.0, base_p_overrides={}, step_p_overrides={})   # only the max_asks rule
         for i in range(n - 1):
-            self.assertEqual(self.say(f"kochanie, proszę {i}", request="lube_fire").status, "denied")
+            self.assertEqual(self.say(f"kochanie, proszę o spermę {i}", request="lube_fire").status, "denied")
         self.assertEqual(self.c._asks["lube_fire"], n - 1)
         o = self.say("kochanie, błagam, Pani", request="lube_fire")
         self.assertEqual(o.status, "executed")

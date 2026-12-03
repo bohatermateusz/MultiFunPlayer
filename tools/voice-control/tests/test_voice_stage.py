@@ -207,7 +207,7 @@ class EscalationTests(unittest.TestCase):
         self.assertEqual(self.c.stage(), 0)
         stages = []
         for i in range(14):
-            self.say(f"kochanie, proszę nr {i}", request="lube_fire")
+            self.say(f"kochanie, proszę o spermę nr {i}", request="lube_fire")
             stages.append(self.c.stage())
         self.assertEqual(stages, sorted(stages))               # never goes down while the session lasts
         self.assertGreaterEqual(max(stages), 2)
@@ -222,7 +222,7 @@ class EscalationTests(unittest.TestCase):
 
     def test_a_long_silence_cools_the_session_down(self):
         for i in range(10):
-            self.say(f"kochanie, proszę {i}", request="lube_fire")
+            self.say(f"kochanie, proszę o spermę {i}", request="lube_fire")
         self.assertGreaterEqual(self.c.stage(), 1)
         ini = CFG["persona"]["initiative"]
         window = float(ini["session_seconds"]) + float(ini["idle_prompt_seconds"]) * (int(ini["max_nudges"]) + 1)
@@ -235,7 +235,7 @@ class EscalationTests(unittest.TestCase):
 
     def test_stage_and_tone_reach_the_model_and_the_voice(self):
         for i in range(8):
-            self.say(f"kochanie, proszę {i}", request="lube_fire")
+            self.say(f"kochanie, proszę o spermę {i}", request="lube_fire")
         state = FakePani.calls[-1]["body"]["messages"][0]["content"]
         stage = self.c.stage()
         self.assertIn(CFG["persona"]["stages"][stage][:30], state)

@@ -16,8 +16,8 @@ import countdown
 from lines import similar
 from matcher import Match, _sim, match, normalize, phrase_score
 
-YES = {"tak", "potwierdzam", "dawaj", "jasne"}
-NO = {"nie", "anuluj", "stop", "odwolaj"}
+YES = {"tak", "potwierdzam", "dawaj", "jasne", "pewno", "pewnie", "oczywiscie", "chce", "wychodze", "yes"}
+NO = {"nie", "anuluj", "stop", "odwolaj", "zostan", "zostajemy", "zostaw"}
 
 LLM_DEFAULTS = {"min_confidence": 0.8, "max_words": 14, "prefilter_similarity": 0.5, "prefilter_min_length": 5, "context": 3,
                 "max_steps": 4, "max_faster": 3, "max_deeper": 3, "max_lube": 1}
@@ -39,10 +39,10 @@ def in_language(line, language):
 
 
 SIDE_WORDS = {
-    "front": [" do ust", " w usta", " ust ", " usta ", " buzi", " buzię", " gardło", " gardła", " z przodu", " przód ", " przodem",
+    "front": [" do ust", " w usta", " ust ", " usta ", " buzi", " buzię", " gardło", " gardła", " z przodu", " od przodu", " do przodu", " na przód", " naprzód", " przód ", " przodem",
               " ssij", " ssać", " ssanie", " obciąg", " loda", " na twarz", " twarz", " język",
               " mouth", " throat", " face", " front", " suck", " blowjob", " lips"],
-    "rear": [" od tyłu", " z tyłu", " tył ", " tyłek", " tyłka", " dupy", " dupę", " dupa", " dupie", " cipk", " cipę", " cipy",
+    "rear": [" od tyłu", " z tyłu", " do tyłu", " na tył", " w tył", " tył ", " tyłek", " tyłka", " dupy", " dupę", " dupa", " dupie", " cipk", " cipę", " cipy",
              " do środka", " w środek", " w środku", " anal", " pośladk",
              " behind", " ass ", " butt", " rear", " inside", " pussy", " from the back"],
 }
@@ -92,6 +92,10 @@ def repeat_target(line):
 # "zmień scenariusz", "inny scenariusz", "następna historia", "przełącz scenariusz" (normalized: no Polish letters needed)
 SCRIPT_SWITCH = re.compile(r"\b(zmien\w*|inn\w*|nastepn\w*|kolejn\w*|now\w*|przelacz\w*|daj\s+inn\w*)\s+"
                            r"(scenariusz\w*|histori\w*|fantazj\w*|wariant\w*)\b|\b(scenariusz\w*|histori\w*)\s+(zmien\w*|inn\w*|nastepn\w*)\b")
+# "przełącz na bank", "przełącz na bank fantazji", "przełącz na scenariusz", "wróć do scenariusza" (normalized, user
+# 2026-12-03): what she reads in the film - the film's minute script or the bank of fantasies
+SOURCE_SWITCH = re.compile(r"\b(przelacz\w*|przejdz\w*|przejdzmy|wroc\w*|zmien\w*|daj)\s+(sie\s+)?(na|do)\s+"
+                           r"(bank\w*|fantazj\w*|scenariusz\w*|skrypt\w*)")
 SWITCH_START = re.compile(r"(zmien|inn|nastepn|kolejn|now|przelacz)\w*$")
 # "scenariusz B", "wariant de", "scenariusz czwarty", "scenariusz numer 5" (normalized): any variant a film has, A to H
 # (user 2026-11-29: more stories D, E... come from other writers and must be reachable by voice as well)
@@ -144,6 +148,29 @@ MODE_NAMED = re.compile(r"tryb|program|\bmode\b|sekwenc|sequence|niespodzian|zas
 SAY_DEMAND = re.compile(r"\b(powiedz|mów|wyznaj|powtórz|przyznaj|przeproś|krzyknij|say|repeat|confess|admit)\b", re.I)
 # a request to ease off is always his to make, whatever the words ("to jest zbyt mocne dla mnie" -> calm, 14:28)
 EASE_OFF = {"calm", "cooldown", "halt", "pause"}
+# User 2026-12-01: "od teraz musi być wyraźna komenda - zero domyślania, a w trybie filmu moje potwierdzenie". What takes
+# the machine off the film's script (pace, depth, a mode, calm, the sequence, a surprise, the hold) asks first while a film
+# plays its scripts; the safe word, the cooldown password, shots and the sides never wait.
+FILM_EXIT = re.compile(r"::(Speed::(Faster|Slower|Set)|Depth::(Deeper|Shallower)|Mode::(Set|SetMax|Random)|Calm|"
+                       r"Sequence::(Start|Hold)|Surprise\w*|Lock\w*)\b")
+FILM_BACK = re.compile(r"::(Mode::Script|Boost::Reset)\b")
+FILM_EXIT_FREE = {"halt", "cooldown"}
+FILM_ASK = "Czy na pewno chcesz wyjść z trybu filmu?"
+# "zamień dupę z ustami i wróć do filmu" (2026-12-01 14:06): one sentence, two commands - the way back is never lost
+BACK_TO_FILM = re.compile(r"\b(wróć\w*|wroc\w*|wracaj\w*|wracamy|powrót|powrot)\s+(?:\w+\s+)?(?:do\s+)?(film\w*|skrypt\w*)|"
+                          r"\bdaj film\b|\bkoniec trybu\b", re.I)
+# explicit_only: what the model asks to run needs his words for that kind of thing ("Kita semua" -> a shot, "Ja." -> calm,
+# 2026-12-01); the model may still read the details (how many, which mode, every 3 minutes) out of a clear wish
+CUM_WORDS = re.compile(r"spuść|spusc|spuszcz|zalej|zalew|dojdź|dojdz|strzel|wytrys|trysk|sperm|nasien|skończ|skoncz|obryzg|"
+                       r"\bcum\b|\bcome\b|shoot|finish", re.I)
+BACK_WORDS = re.compile(r"film|skrypt|normaln|wróć|wroc|reset|bez zmian|script|movie|normal|back", re.I)
+MEDIA_WORDS = re.compile(r"pauz|zatrzymaj|graj|wznów|wznow|pętl|petl|zapętl|zapetl|odtwarz|play|pause|loop", re.I)
+# ... but only when his words do speak of easing off (2026-12-01 12:49: "Ja." and "Student to Mietek." were read as calm -
+# twice slower + shallower each - and the machine ran under the film for an hour, until "wróć do filmu")
+EASE_WORDS = re.compile(r"woln|zwolni|spokoj|uspok|delikat|łagodn|lagodn|lżej|lzej|dość|dosc|wystarcz|starcz|stop|przesta|"
+                        r"przerw|pauz|odpocz|boli|bolą|bola|za mocn|zbyt mocn|za szybk|zbyt szybk|za głęb|za gleb|zbyt głęb|"
+                        r"nie tak (mocn|szybk|głęb|gleb|ostr)|za ostr|nie wytrzym|\bała\b|\baua\b|\bau\b|"
+                        r"slow|gentl|calm|easy|enough|stop|pause|hurts|too (hard|fast|deep)", re.I)
 # her talk line saying the machine changes now ("przyspieszam", "tryb ósmy od teraz") while nothing ran
 MACHINE_CLAIM = re.compile(r"przyspiesz|zwalniam|zwolnię|tryb\w*\s+\w+|wracam do filmu|wracamy do filmu|głębiej wchodz|"
                            r"rytm|podwójne|szybciej|wolniej", re.I)
@@ -151,6 +178,24 @@ MACHINE_CLAIM = re.compile(r"przyspiesz|zwalniam|zwolnię|tryb\w*\s+\w+|wracam d
 SWAP_WORD = re.compile(r"\b(zamie\w*|zamia\w*|zamk\w*|zmie\w*|zmia\w*|przeł\w*|przel\w*|odwr\w*|swap\w*|switch\w*)\b", re.I)
 REAR_WORD = re.compile(r"\b(dup\w*|tył\w*|tyl\w*|tyłek|tyłka|odbyt\w*|rear|ass)\b", re.I)
 FRONT_WORD = re.compile(r"\b(ust\w*|usta|buzi\w*|buź\w*|przód|przod\w*|gardł\w*|mouth|front)\b", re.I)
+# "zamień dupę z dupą", "zamień dupę z chujem" (2026-12-02 14:36, "z ustami" misheard): swap + a hole + "z/na" + any word
+SWAP_LOOSE = re.compile(r"\b(zamie\w*|zamia\w*|zmie\w*|zmia\w*)\s+(dup\w*|tył\w*|tyl\w*|ust\w*|usta|buzi\w*)\s+(z|ze|na)\s+\w+", re.I)
+# One vocabulary per device (user 2026-12-01): fucking words with a side move the S2 there ("ruchaj mnie od tyłu",
+# "ruchaj moje usta", "dymaj mnie oboma chujami z przodu"), nothing else - the pace stays; cum words set where the two
+# Lube Launchers shoot ("spuszczaj mi się do dupy", "spuszczaj mi się oboma chujami w usta / na twarz", "sperma z przodu /
+# z tyłu / normalnie / odwrotnie"), no shot. A shot stays "spuść się / zalej mnie od przodu".
+FUCK_VERB = re.compile(r"\b((?:wy)?ruchaj(?:cie)?|(?:wy)?dymaj(?:cie)?|(?:wy)?pieprz(?:cie)?|(?:ze?)?r[żz]nij(?:cie)?|"
+                       r"(?:wy)?pierdol(?:cie)?|(?:wy)?bzykaj(?:cie)?|posuwaj(?:cie)?|(?:wy)?jeb(?:cie)?)\b", re.I)   # orders only: "rucha mnie" is talk
+CUM_SET_VERB = re.compile(r"\b(spuszczaj(?:cie)?)\b", re.I)   # orders only: "spuszczają się" is talk
+# the cum noun opening the sentence; a misheard wake word in front is fine ("Prochanie, sperma naprzód", 2026-12-01)
+CUM_NOUN_FIRST = re.compile(r"^\W*(?:(?:kochani\w*|kochana|pani|\w*chani\w*|\w*anie)\W+)?(sperm\w*|nasieni\w*|spuszczani\w*)\b", re.I)
+# any cum word: with "both" and a side the sentence is about where both launchers shoot ("sperma naprzód z obu chujów",
+# "niech oba chuje strzelają mi do ust", "obie spermy do dupy")
+CUM_ANY = re.compile(r"\b(sperm\w*|nasieni\w*|spuszcza\w*|spuszczani\w*|strzelaj\w*|strzelani\w*|tryskaj\w*|tryskani\w*)\b", re.I)
+BOTH_WORD = re.compile(r"\b(oba|obu|obydwa|obydwu|obydwoma|obie|obiema|oboma|dwa|dwie|dwóch|dwoch|dwoma|dwu)\b", re.I)
+CUM_DEFAULT = re.compile(r"\b(normaln\w*|default\w*|defalt\w*|difolt\w*|tak jak było|tak jak bylo|domyśln\w*|domysln\w*|jak było|jak bylo|po staremu|na swoje miejsc\w*)\b", re.I)
+CUM_SWAP = re.compile(r"\b(zamie\w*|zamia\w*|odwr\w*|na odwrót|na odwrot)\b", re.I)
+CUM_FIRE = re.compile(r"\b(spuść\w*|spusc\w*|zalej\w*|dojdź\w*|dojdz\w*|strzel(?!aj|ani)\w*|wytrys\w*|skończ\w*|skoncz\w*|obryzgaj\w*)\b", re.I)
 MOOD_MINUTES = (6, 14)   # her mood shifts on its own after this many minutes (random in the range)
 SAFE_WORD_COMPOUNDS = {"pętli", "petli", "sekwencji", "trybu", "blokady", "filmu", "loop", "sequence", "mode", "the"}
 
@@ -252,6 +297,9 @@ class Controller:
         self.confirm_timeout = confirm_timeout
         self._last = {}                   # intent id -> time of last execution
         self._pending = None              # (Match, deadline, override)
+        self._off_film = False            # he confirmed leaving the film (or stopped it): no more asking until he goes back
+        self._film_seen = None            # the film the flag above belongs to
+        self._film_exit_ok = False        # the confirmed command is running: its steps may leave the film
         self._recent = []                 # ids of the last executed commands
         self.lock_cfg = dict({"allow": []}, **(lock_cfg or {}))
         self._locked_until = None         # "hold": until then only the allowed commands run
@@ -459,6 +507,24 @@ class Controller:
         if not self.listen_only:
             with self._lock:
                 self._last_heard = self.clock()
+                self._user_speaking = True
+
+    def voice_stopped(self):
+        """your voice has just stopped (the speech detector): a pause - the moment for a waiting script line"""
+        with self._lock:
+            if getattr(self, "_user_speaking", False):
+                self._user_speaking = False
+                self._last_heard = self.clock()
+
+    def _in_his_pause(self, scfg):
+        """user 2026-12-01: her script line goes in his pause, never over him - he is not speaking now (a missed 'stopped'
+        counts as stopped after 20 s) and has been quiet for narration.script.quiet_after_user seconds (1.5)"""
+        quiet = self.clock() - self._last_heard
+        if getattr(self, "_user_speaking", False) and quiet < 20.0:
+            return False
+        if self.moaning():
+            return quiet >= min(float(scfg.get("quiet_after_user", 1.5)), float((self.persona_cfg.get("moans") or {}).get("quiet_seconds", 3)))
+        return quiet >= float(scfg.get("quiet_after_user", 1.5))
 
     # Cyrillic, Czech letters, kana / CJK / hangul and the Turkish letters Polish has not ("はい。", "嗯", "음.",
     # "Haydi şuymuş." - STT hallucinations on moans, 2026-11-24)
@@ -509,7 +575,10 @@ class Controller:
             self._last_moan = now
             self._moans_heard = getattr(self, "_moans_heard", 0) + 1
             last = getattr(self, "_moan_answered", -1e18)
-            answer = self._moans_heard >= int(cfg.get("every", 3)) and now - last >= float(cfg.get("min_gap_seconds", 20))
+            gap = float(cfg.get("min_gap_seconds", 20))
+            if self._script_on():
+                gap = max(gap, float(cfg.get("script_gap_seconds", 240)))   # user 2026-12-03: in a scripted film once per 4 min
+            answer = self._moans_heard >= int(cfg.get("every", 3)) and now - last >= gap
             if answer and self.persona_active() and not self.busy():
                 self._moans_heard, self._moan_answered = 0, now
                 line, theme, stage = self._moan_line()
@@ -634,6 +703,7 @@ class Controller:
             return echo
         with self._lock:
             self._last_heard = self.clock()
+            self._user_speaking = False                      # a whole utterance came in: he has stopped
             words = self.side_of(transcript)
             self._turn_side = words if words in ("front", "rear") else (None if words == "both" else self._last_side)
             self._turn_side_from_words = words is not None
@@ -754,6 +824,19 @@ class Controller:
         tail = cfg.get("tail", "")
         return " ".join(x for x in (self.rng.choice(openers), task["line"], tail) if x).strip()
 
+    def _says_done(self, transcript, own_done=None) -> bool:
+        """he reports her order done. explicit_done (user 2026-12-03): only task_demands.done_words ("zrobione",
+        "gotowe", "wykonane" ... - the word every rewarded order names); otherwise also the order's own done words
+        ("wypinam") and obey_phrases ("dziękuję", "tak pani")"""
+        cfg = self.persona_cfg["manners"].get("task_demands") or {}
+        strict = bool(cfg.get("explicit_done", False))
+        done = list(cfg.get("done_words") or []) + ([] if strict else list(own_done or []))
+        singles = {normalize(d) for d in done if len(normalize(d).split()) == 1}
+        words = set(normalize(transcript).split())
+        if words & singles or self._says_any(transcript, [d for d in done if normalize(d) not in singles], 0.8):
+            return True
+        return not strict and self._says_any(transcript, self.persona_cfg["obey_phrases"], 0.88)
+
     def task_done_words(self):
         """the words that report her order done ("wypinam", "gotowe"): short answers that count while she speaks"""
         refusal = self._last_demand and self._last_demand[1] == "task"
@@ -763,6 +846,8 @@ class Controller:
         cfg = self.persona_cfg["manners"].get("task_demands") or {}
         own = list((self._task or {}).get("done") or []) if refusal else []
         own += list((self._spont_task or {}).get("done") or []) if spont else []
+        if cfg.get("explicit_done", False):
+            own = []
         return [w for w in own + list(cfg.get("done_words") or []) if len(w.split()) == 1]
 
     def film_paused(self):
@@ -776,10 +861,40 @@ class Controller:
         """"zamień dupę z ustami", "zamieńmy usta z dupą", "zamiana ust na dupę", "przełóż dupę do ust" ... -> the
         machine_toggle intent; "Zamknij dupę z ustami" (a mishearing, 15:50) too. -> Match or None"""
         text = transcript or ""
-        if not (SWAP_WORD.search(text) and REAR_WORD.search(text) and FRONT_WORD.search(text)):
+        if not (SWAP_WORD.search(text) and REAR_WORD.search(text) and FRONT_WORD.search(text)) and not SWAP_LOOSE.search(text):
             return None
         intent = next((i for i in self.intents if i.id == "machine_toggle"), None)
         return Match(intent, 1.0, "[swap]") if intent else None
+
+    def _device_side(self, transcript):
+        """user 2026-12-01: fucking words name where the S2 goes, cum words where the Lube Launchers shoot.
+        "ruchaj mnie od tyłu" -> machine_rear, "ruchaj moje usta" -> machine_front (the pace stays as it is);
+        "spuszczaj mi się do dupy" -> launchers_rear, "spuszczaj mi się oboma chujami w usta / na twarz" -> launchers_front,
+        "sperma z przodu / z tyłu / normalnie / odwrotnie" -> launchers_front / rear / default / swap. -> Match or None"""
+        text = transcript or ""
+        side = self.side_of(text)
+        cum = CUM_SET_VERB.search(text) or CUM_NOUN_FIRST.search(text) or (
+            CUM_ANY.search(text) and BOTH_WORD.search(text) and not CUM_FIRE.search(text))
+        if cum:
+            if CUM_DEFAULT.search(text):
+                want = "launchers_default"
+            elif CUM_SWAP.search(text):
+                want = "launchers_swap"
+            elif side in ("front", "rear"):
+                want = "launchers_" + side
+            else:
+                return None                                  # "spuszczaj się" with no side: a shot, as before
+        elif FUCK_VERB.search(text) and side in ("front", "rear") and not CUM_FIRE.search(text):
+            want = "machine_" + side
+        else:
+            return None
+        intent = next((i for i in self.intents if i.id == want), None)
+        return Match(intent, 1.0, "[side]") if intent else None
+
+    def _device_side_coming(self, text):
+        """a partial transcript that may still grow into a side command ("ruchaj mnie ..." -> "... od tyłu"): the final
+        transcript decides, so "ruchaj mnie" does not run as "harder" a moment before "od tyłu" comes"""
+        return bool(FUCK_VERB.search(text or "") or CUM_SET_VERB.search(text or "") or CUM_ANY.search(text or ""))
 
     def _script_switch(self, transcript, now):
         """"zmień scenariusz", "inny scenariusz", "następna historia", "scenariusz B" (user 2026-11-28: the story is
@@ -819,6 +934,38 @@ class Controller:
                        {"say": line, "stage": stage, "tone": "czuły", "harsh": 0, "source": "script", "kind": "narration",
                         "event": "switch", "variant": name, "voice": stage})
 
+    def _source_switch(self, transcript, now):
+        """"przełącz na bank (fantazji)" / "przełącz na scenariusz" (user 2026-12-03), while the film plays or stands:
+        she reads the bank of fantasies instead of the film's minute script, or the script again from this minute (the
+        lines passed meanwhile are not caught up). No wake word needed, never refused. -> Outcome or None"""
+        text = normalize(transcript)
+        text = " ".join(w for w in text.split() if w not in ("kochanie", "pani", "prosze", "mi", "teraz"))
+        m = SOURCE_SWITCH.search(text)
+        if not m or len(text.split()) > 6:
+            return None
+        want = "bank" if m.group(4).startswith(("bank", "fantazj")) else "script"
+        self._read_source = want
+        scene = self.scene
+        if want == "bank":
+            line = "Dobrze. Teraz bank fantazji."
+        elif scene is not None and getattr(scene, "script", None):
+            try:
+                with scene._lock:
+                    scene._script_pending = set()          # what passed while she read the bank is not caught up
+            except Exception:
+                pass
+            line = "Dobrze. Wracam do scenariusza."
+        else:
+            line = "Ten film nie ma scenariusza. Zostaję przy banku."
+        stage = self.stage()
+        self._history.append(("assistant", line))
+        del self._history[:-24]
+        self._last_line = self._last_scene_line = now
+        self._narration_due = now + self._draw_narration_gap(stage)
+        return Outcome("talk", f"reading source: {want}", "source_switch", 1.0, "persona",
+                       {"say": line, "stage": stage, "tone": "czuły", "harsh": 0, "source": want, "kind": "narration",
+                        "event": "source", "voice": stage})
+
     def _script_switch_coming(self, text):
         """a partial transcript that is (or may grow into) "zmień scenariusz" while the film has a script"""
         if self.scene is None or not getattr(self.scene, "script", None):
@@ -827,7 +974,7 @@ class Controller:
         if not words or len(words) > 4:
             return False
         joined = " ".join(words)
-        return bool(SCRIPT_SWITCH.search(joined) or SCRIPT_NAMED.search(joined)
+        return bool(SCRIPT_SWITCH.search(joined) or SCRIPT_NAMED.search(joined) or SOURCE_SWITCH.search(joined)
                     or SWITCH_START.match(words[-1]) or words[-1] in ("scenariusz", "wariant"))
 
     def _wake_at_the_end(self, transcript):
@@ -852,6 +999,23 @@ class Controller:
         return (intent is not None and intent.id not in EASE_OFF
                 and any(MACHINE_MOVES.search(st.get("action", "")) for st in intent.steps))
 
+    def _his_words_for(self, intent, transcript):
+        """his words name this kind of request (explicit_only): a shot, easing off, back to the film, a mode, the pace"""
+        actions = " ".join(st.get("action", "") for st in intent.steps)
+        if intent.id.startswith("lube_") or "LubeLauncher" in actions:
+            return bool(CUM_WORDS.search(transcript))
+        if intent.id in EASE_OFF:
+            return bool(EASE_WORDS.search(transcript))
+        if FILM_BACK.search(actions):
+            return bool(BACK_WORDS.search(transcript))
+        if self._changes_mode(intent):
+            return bool(MODE_NAMED.search(transcript))
+        if self._moves_machine(intent):
+            return bool(COMMAND_WORDS.search(transcript))
+        if "Media::" in actions or "Script::Loop" in actions:
+            return bool(MEDIA_WORDS.search(transcript))
+        return bool(COMMAND_WORDS.search(transcript) or MODE_NAMED.search(transcript))
+
     def _said_as_command(self, transcript, intent):
         """he addressed her ("kochanie, ...") and every word of one of the command's phrases is in what he said:
         "kochanie, przyspiesz trochę, bo za wolno" is "szybciej" although it is not the phrase alone"""
@@ -865,6 +1029,7 @@ class Controller:
     def _run_shots(self, steps):
         """each cum is shots_per_cum shots (user, 2026-11-20: "każde spuszczanie to 5 strzałów"): LubeLauncher::Fire and
         ::FireMany become FireMany with that count"""
+        steps = self._film_filter(steps)     # every action passes here: nothing leaves the film unasked
         n = self.shots_per_cum
         if n:
             out = []
@@ -980,20 +1145,16 @@ class Controller:
             return None
         if self._last_demand and self._last_demand[1] == "task":
             return None                                      # her refusal's order comes first
-        cfg = self.persona_cfg["manners"].get("task_demands") or {}
-        done = list(task.get("done") or []) + list(cfg.get("done_words") or [])
-        singles = {normalize(d) for d in done if len(normalize(d).split()) == 1}
-        words = set(normalize(transcript).split())
         target = repeat_target(task["line"])
         repeated = bool(target) and similar(transcript, target) >= 0.55
-        if not (repeated or words & singles or self._says_any(transcript, [d for d in done if normalize(d) not in singles], 0.8)
-                or self._says_any(transcript, self.persona_cfg["obey_phrases"], 0.88)):
+        if not (repeated or self._says_done(transcript, task.get("done"))):
             return None
         self._spont_task = None
         rewards = self._rewards_cfg()
         side = task["side"]
         lube_p = float((rewards.get("lube_p") or {}).get(side, 0.5))
-        can_push = self.lock_remaining() <= 0 and not self.cooldown_active()
+        can_push = self.lock_remaining() <= 0 and not self.cooldown_active() and not (
+            self.persona_cfg.get("film_exit_confirm", False) and self.in_film())   # in the film: a shot, not "mocniej"
         kind = "lube" if (not can_push or self.rng.random() < lube_p) else "push"
         tag = "Front" if side == "front" else "Rear"
         extra = {"reward": kind, "side": side, "order": task["line"]}
@@ -1092,11 +1253,7 @@ class Controller:
             return (low.startswith(("jestem", "i am", "i m", "należę", "naleze")) or "jestem" in words
                     or self._says_any(transcript, self.persona_cfg["confession_phrases"], 0.6))
         if dem == "task":
-            cfg = self.persona_cfg["manners"].get("task_demands") or {}
-            done = list((self._task or {}).get("done") or []) + list(cfg.get("done_words") or [])
-            singles = {normalize(d) for d in done if len(normalize(d).split()) == 1}
-            return bool(words & singles) or self._says_any(transcript, [d for d in done if normalize(d) not in singles], 0.8) \
-                or self._says_any(transcript, self.persona_cfg["obey_phrases"], 0.88)
+            return self._says_done(transcript, (self._task or {}).get("done"))
         if dem == "repeat":
             from lines import similar
             target = self._repeat_target or ""
@@ -1156,6 +1313,7 @@ class Controller:
             return "outcome", echo
         with self._lock:
             self._last_heard = self.clock()
+            self._user_speaking = False                      # a whole utterance came in: he has stopped
             result = self._handle(transcript)
             if isinstance(result, Outcome):
                 self._log(transcript, result)
@@ -1510,6 +1668,8 @@ class Controller:
         scene = self.scene
         if scene is None or not getattr(scene, "script_slots", None):
             return False
+        if getattr(self, "_read_source", "script") == "bank":
+            return False                       # "przełącz na bank": the film plays, she reads the bank (user 2026-12-03)
         n = self.persona_cfg.get("narration", {})
         return bool((n.get("script") or {}).get("enabled", True)) and not self.cooldown_active()
 
@@ -1537,8 +1697,8 @@ class Controller:
         with self._lock:
             if not self._session_on(now):
                 return None
-            if now - self._last_heard < self._quiet_after_user(n):
-                return None
+            if not self._in_his_pause(scfg):
+                return None                                  # he is speaking: the line waits for his pause (kept)
         try:
             slot = self.scene.scripted_due(float(scfg.get("late_seconds", 8)))
         except Exception:
@@ -1547,13 +1707,17 @@ class Controller:
             return None
         stage = self.stage()
         order = self._script_orders().get(slot.get("index"))
-        if order:
+        if order and not (scfg.get("fresh_on_repeat", True) and self._script_heard(order["line"])):
+            self._script_heard_add(order["line"])
             return self._script_order(slot, order, stage)
         sharp = n.get("sharp_p") or [0.5]
         urgent = slot["kind"] in ("cum", "cum_soon")
         tone = "ostry" if urgent or self.rng.random() < float(sharp[max(0, min(stage, len(sharp) - 1))]) else "czuły"
         harsh = (3 if stage >= 4 else 2) if tone == "ostry" else 0
-        line = slot["line"]
+        line, fresh_from = slot["line"], None
+        if scfg.get("fresh_on_repeat", True) and self._script_heard(line):
+            line, fresh_from = self._fresh_script_line(slot, stage)
+        self._script_heard_add(line)
         with self._lock:
             self._tone_now = (tone, harsh)
             self._history.append(("assistant", line))
@@ -1565,11 +1729,77 @@ class Controller:
                      "source": "script", "kind": "narration", "act": slot.get("act"), "event": slot["kind"],
                      "variant": getattr(self.scene, "variant", None), "slot_t": slot["t"],
                      "voice": stage + (5 if tone == "ostry" else 0)}
+            if fresh_from:
+                extra["fresh_from"] = fresh_from               # heard already today: another line in its place
             outcome = Outcome("talk", "narration (script)", "", 0.0, "persona", extra)
             self._log("[narration]", outcome)
         self.scene.script_said(slot)
         self._say(outcome)
         return line
+
+    def _script_heard(self, line) -> bool:
+        """this script line was said today (this run, or an earlier one - said.jsonl): after a seek back, a second
+        viewing or a restart it is not said again (user 2026-12-03: "za każdym razem coś nowego")"""
+        heard = getattr(self, "_heard_script", None)
+        if heard is None:
+            heard = self._heard_script = set()
+            path = getattr(self.pool, "said_path", None) if self.pool is not None else None
+            today = time.strftime("%Y-%m-%d")
+            if path:
+                try:
+                    with open(path, encoding="utf-8") as f:
+                        for raw in f:
+                            if raw.startswith('{"time": "' + today):
+                                try:
+                                    heard.add(normalize(json.loads(raw).get("line") or ""))
+                                except ValueError:
+                                    continue
+                except OSError:
+                    pass
+        return normalize(line or "") in heard
+
+    def _script_heard_add(self, line):
+        if line:
+            self._script_heard("")                             # (loads today's lines first)
+            self._heard_script.add(normalize(line))
+
+    def _fresh_script_line(self, slot, stage):
+        """a slot whose line was heard today: the line another variant has at the same moment (same kind - a cum stays a
+        cum - the same act first, the nearest minute first), else a fresh bank line of the slot's theme, else any
+        unheard cum line of the film for a cum slot; only when everything is spent the slot's own line.
+        -> (line, where it came from)"""
+        scene = self.scene
+        script = getattr(scene, "script", None) or {}
+        here = getattr(scene, "variant", None)
+        t, kind, act = float(slot["t"]), slot.get("kind"), slot.get("act")
+        near = []
+        for name, slots in (script.get("variants") or {}).items():
+            if name == here:
+                continue
+            for x in slots:
+                if x.get("kind") == kind and abs(float(x["t"]) - t) <= 20 and not self._script_heard(x["line"]):
+                    near.append((x.get("act") != act, abs(float(x["t"]) - t), name, x["line"]))
+        if near:
+            near.sort()
+            return near[0][3], f"variant {near[0][2]}"
+        if kind == "line" and self.pool is not None and slot.get("theme"):
+            by_name = {}
+            for th in self.persona_cfg.get("narration", {}).get("themes") or []:
+                by_name.setdefault(th.split(" - ")[0].strip().lower(), th)
+            theme = by_name.get(str(slot["theme"]).strip().lower())
+            if theme:
+                try:
+                    line, _ = self._take_line(theme, stage, self.cooldown_active())
+                except Exception:
+                    line = None
+                if line and not self._script_heard(line):
+                    return line, "bank"
+        if kind in ("cum", "cum_soon"):
+            other = [x["line"] for slots in (script.get("variants") or {}).values() for x in slots
+                     if x.get("kind") == kind and not self._script_heard(x["line"])]
+            if other:
+                return self.rng.choice(other), "another cum line"
+        return slot["line"], None
 
     def _script_orders(self):
         """the slots of the playing variant that are her orders (scene.script_orders: fixed per film and variant, the
@@ -1590,7 +1820,7 @@ class Controller:
                                                     own=(script.get("orders") or {}).get(variant),
                                                     arc=((script.get("stories") or {}).get(variant) or {}).get("arc"),
                                                     confess=(script.get("confessions") or {}).get(variant),
-                                                    tail_share=float(scfg.get("reward_tail_share", 0.35)),
+                                                    tail_share=float(scfg.get("reward_tail_share", self._rewards_cfg().get("tail_share", 0.35))),
                                                     suggest=(script.get("suggestions") or {}).get(variant))
         return self._script_orders_map
 
@@ -1939,6 +2169,8 @@ class Controller:
                 return self._say(o)
             if self.listen_only or self.is_mic_toggle(text):
                 return None                                  # not listening: only the safe word and the password above
+            if self._device_side_coming(text):
+                return None                                  # "ruchaj mnie ..." may still get its side: the final decides
             text = self._carry_wake(text, consume=False)
             command = self.strip_wake_word(text)
             if command is None or not command.strip():
@@ -1975,11 +2207,25 @@ class Controller:
             m, _ = match(self.strip_wake_word(text) or text, self.intents)
             if m is None or m.intent.id != done[0]:
                 m = self._match_no_wake(text) or m
-            if m is not None and m.intent.id == done[0]:
-                o = Outcome("done", f"already ran from the partial transcript ({done[0]})", done[0], m.score, "live")
+            if m is not None and m.intent.id == done[0] or (done[0] != "script" and BACK_TO_FILM.search(text)):
+                o = Outcome("done", f"already ran from the partial transcript ({done[0]})", done[0], m.score if m else 1.0, "live")
+                with self._lock:
+                    o = self._and_back_to_film(text, o, self.clock())
                 self._log(text, o)
                 return o
         return self.handle(text)
+
+    def _and_back_to_film(self, text, outcome, now):
+        """the sentence also says "wróć do filmu": the way back runs as well (never needs confirming)"""
+        if outcome.intent == "script" or not BACK_TO_FILM.search(text or ""):
+            return outcome
+        back = next((i for i in self.intents if i.id == "script"), None)
+        if back is None:
+            return outcome
+        self._last.pop("script", None)                       # (its 2 s cooldown must not swallow it)
+        o2 = self._execute(Match(back, 1.0, "[and back]"), now)
+        outcome.extra = dict(outcome.extra or {}, and_back_to_film=o2.status)
+        return outcome
 
     def speculation_fits(self, partial, final):
         """the speculative answer to a partial transcript is used when the final one says the same thing"""
@@ -2109,6 +2355,36 @@ class Controller:
                 st = dict(st, action=f"{head}::Hismith::{tag}::{tail}")
             out.append(st)
         return out
+
+    def in_film(self):
+        """a film plays its scripts (MFP's media status is fresh) and he has not confirmed leaving it"""
+        scene = self.scene
+        if scene is None or not getattr(scene, "path", None) or getattr(scene, "_fed_at", None) is None:
+            return False
+        try:
+            if self.clock() - scene._fed_at > float(scene.opt.get("stale_seconds", 10)):
+                return False
+        except Exception:
+            return False
+        if scene.path != self._film_seen:
+            self._film_seen, self._off_film = scene.path, False   # a new film starts on its script
+        return not self._off_film
+
+    def _film_filter(self, steps):
+        """while the film runs on its script, nothing leaves it unasked - her own plans, rewards and teases included
+        (2026-12-01 12:08: a reward "mocniej" sped the machine up): their machine steps are dropped, shots stay"""
+        if not self.persona_cfg.get("film_exit_confirm", False):
+            return steps
+        if any(FILM_BACK.search(st.get("action", "")) for st in steps):
+            self._off_film = False                               # back to the film
+        if any(st.get("action", "").endswith("::Halt") for st in steps):
+            self._off_film = True                                # stopped: not on the film any more
+        if self._film_exit_ok or not self.in_film():
+            return steps
+        kept = [st for st in steps if not FILM_EXIT.search(st.get("action", ""))]
+        if len(kept) != len(steps):
+            self._film_dropped = [st.get("action", "") for st in steps if FILM_EXIT.search(st.get("action", ""))]
+        return kept
 
     def _run_sided(self, steps):
         side = self._turn_side
@@ -2578,11 +2854,15 @@ class Controller:
         """Called about once a second by the main loop. While a session is on she comments at random moments, whether
         the user talks or not: explicit, degrading, on a rotating theme; the gap is drawn from narration.gap_seconds
         by stage. Never while she is already speaking. -> the line, or None."""
-        if self.film_paused() or self.countdown_speaking():
-            return None                          # the film stopped: she stops too (and nothing covers the countdown)
-        if self._script_on():
-            return None                          # the film's minute script is all she says in it (scene_moment)
+        if self.countdown_speaking():
+            return None                          # nothing covers the countdown
         cfg = self.persona_cfg["narration"]
+        paused = self.film_paused()
+        if paused and not (cfg.get("while_paused") or {}).get("enabled", True):
+            return None                          # the film stopped: she stops too
+        if self._script_on() and not paused:
+            return None                          # the film's minute script is all she says in it (scene_moment)
+        # user 2026-12-03: the film stopped - she goes on reading from the bank of fantasies (not the script)
         if not self.persona_active() or not cfg.get("enabled") or self.busy() or not cfg.get("themes"):
             return None
         now = self.clock()
@@ -2703,6 +2983,8 @@ class Controller:
         if self.film_paused() or self.countdown_speaking():
             return None                          # the film stopped: she stops too (and nothing covers the countdown)
         ini = self.persona_cfg["initiative"]
+        if self._script_on() and not ini.get("nudge_in_script", False):
+            return None                          # user 2026-12-03: the script speaks every ~30 s, no "say something"
         if not self.persona_active() or not ini.get("enabled", True) or self.busy() or self.listen_only:
             return None                          # (listening only: you are meant to be quiet, no "say something")
         now = self.clock()
@@ -2949,6 +3231,15 @@ class Controller:
                 turn.request = "none"
             self._mode_wish = named                               # (her plans: a mode only when he named one)
             self._lube_only = not (asked or named)
+        if self.persona_cfg.get("explicit_only", False) and listed is None and str(turn.request) not in ("none", ""):
+            wanted = next((i for i in self.intents if i.id == turn.request), None)
+            if wanted is not None and not self._said_as_command(transcript, wanted) and not self._his_words_for(wanted, transcript):
+                extra_mode["guess_dropped"] = turn.request       # user 2026-12-01: a clear command or nothing - no guessing
+                turn.request = "none"
+        if turn.request in EASE_OFF and listed is None and not EASE_WORDS.search(transcript) \
+                and not self._said_as_command(transcript, next((i for i in self.intents if i.id == turn.request), None)):
+            extra_mode["ease_request_dropped"] = turn.request    # easing off is his to ask - in words that ask for it
+            turn.request = "none"
         extra = {"persona_raw": turn.raw, "latency_ms": turn.latency_ms}
         extra.update(extra_mode)
         if not turn.addressed and listed is None:
@@ -3014,6 +3305,8 @@ class Controller:
         stage = self.stage()
 
         def spoken(line, outcome):
+            if outcome.status == "confirm":
+                return outcome                    # "Czy na pewno chcesz wyjść z trybu filmu?" - not her grant line yet
             if not (line or "").strip() and outcome.status == "talk":
                 line = self._bank_reply()         # the model wrote nothing (5 times on 2026-11-26): the story goes on
             line = self._fresh_line(line, outcome)
@@ -3075,6 +3368,10 @@ class Controller:
             if pending and self._last_demand:
                 line = self._varied_denial(line, self._last_demand[1])
             extra.update(extra_met)
+            if self._script_on() and not ((self.persona_cfg.get("narration") or {}).get("script") or {}).get("reply_to_talk", False):
+                # user 2026-12-01: he talks to himself (affirmations) during the film; her script has priority - no
+                # answer, so nothing delays or replaces the script lines. His commands still run (above).
+                return Outcome("ignored", "talk during the film script: she listens", "", 0.0, "persona", extra)
             return spoken(line, Outcome("talk", "persona", "", 0.0, "persona", extra))
 
         request_id = request
@@ -3532,6 +3829,18 @@ class Controller:
                 m, _ = match(bare, self.intents)
         return m if m is not None and m.intent.id in NO_WAKE_WORD else None
 
+    def _film_answer_is_command(self, transcript) -> bool:
+        """while she waits for tak / nie about leaving the film: is this utterance a command of its own (the safe word,
+        a phrase of the list, "zamień dupę z ustami", "sperma z tyłu")? Then the question is dropped and it runs."""
+        if self.mentions_safe_word(transcript):
+            return True
+        if self._machine_swap(transcript) is not None or self._device_side(transcript) is not None:
+            return True
+        if SOURCE_SWITCH.search(normalize(transcript)) or SCRIPT_SWITCH.search(normalize(transcript)):
+            return True
+        m, _ = match(transcript, self.intents)
+        return m is not None
+
     def _handle(self, transcript: str):
         now = self.clock()
 
@@ -3540,8 +3849,36 @@ class Controller:
             self._pending = None
             if now <= deadline:
                 words = set(normalize(transcript).split())
+                film = getattr(self, "_pending_film", False)
+                if film:
+                    # an answer is short or starts with it: "nie, zostajemy", "tak, na pewno" - not "A mnie nic nie
+                    # możesz zrobić" (2026-12-02 12:24: its "nie" cancelled the question)
+                    toks = normalize(transcript).split()
+                    words = set(toks) if len(toks) <= 3 else set(toks[:2])
+                answered = bool(words & (YES | NO))
+                if film and (not answered or similar(transcript, FILM_ASK) >= 0.5):
+                    # user 2026-12-03: "Atención" from the film, a mishearing, her own question's echo ("czy na pewno")
+                    # never answer it (2026-12-02 all three questions were cancelled by noise 1-5 s after she asked);
+                    # another command drops the question and runs, anything else waits for "tak" / "nie"
+                    if answered or not self._film_answer_is_command(transcript):
+                        self._pending = (m, deadline, override)
+                        return Outcome("ignored", "waiting for tak / nie (leaving the film)", m.intent.id, 0.0)
+                    self._pending_film = False
+                    film = None                                  # not an answer: handled below as a new utterance
+                else:
+                    self._pending_film = False
+            else:
+                film = None
+                self._pending_film = False
+            if film is not None:
                 if words & YES and not words & NO:
+                    if film:
+                        self._off_film = True                # he said yes: the film is left, nothing asks again
                     return self._execute(m, now, override)
+                if film:
+                    return Outcome("cancelled", "film exit not confirmed", m.intent.id, m.score, "persona",
+                                   {"say": "Dobrze. Zostajemy przy filmie.", "source": "confirm", "kind": "answer",
+                                    "stage": self.stage(), "tone": "czuły", "harsh": 0})
                 return Outcome("cancelled", "no confirmation", m.intent.id, m.score)
             # confirmation timed out: treat the new utterance as a normal one
 
@@ -3554,12 +3891,15 @@ class Controller:
         reward = self._spontaneous_order_done(transcript, now)
         if reward is not None:
             return reward                                    # "gotowe" after her order: the reward
-        switch = self._script_switch(transcript, now)
+        switch = self._source_switch(transcript, now) or self._script_switch(transcript, now)
         if switch is not None:
             return switch                                    # "zmień scenariusz": another story of the film, at once
         swap = self._machine_swap(transcript)
         if swap is not None:
-            return self._run_match(swap, now)                # the machine to the other side, said in any form
+            return self._and_back_to_film(transcript, self._run_match(swap, now), now)   # the machine to the other side
+        moved = self._device_side(transcript)
+        if moved is not None:
+            return self._and_back_to_film(transcript, self._run_match(moved, now), now)  # "ruchaj mnie od tyłu" -> S2 ...
         transcript = self._carry_wake(transcript, consume=True)
         transcript = self._wake_at_the_end(transcript)
         command = self.strip_wake_word(transcript)
@@ -3626,6 +3966,13 @@ class Controller:
             self._pending = (m, now + self.confirm_timeout, override)
             return Outcome("confirm", "say 'tak' to confirm", m.intent.id, m.score, via, extra or {})
 
+        if via != "key" and m.intent.id not in FILM_EXIT_FREE and self.in_film() and self.persona_cfg.get("film_exit_confirm", False) \
+                and any(FILM_EXIT.search(st.get("action", "")) for st in self._steps_for(m.intent, override)):
+            self._pending = (m, now + float(self.persona_cfg.get("film_exit_confirm_seconds", 15)), override)
+            self._pending_film = True
+            ask = dict(extra or {}, say=FILM_ASK, source="confirm", kind="answer", stage=self.stage(), tone="czuły", harsh=0)
+            return Outcome("confirm", "leaving the film: asked first", m.intent.id, m.score, via, ask)
+
         return self._execute(m, now, override, via, extra)
 
     def _ask_llm(self, need: _NeedLlm):
@@ -3641,6 +3988,8 @@ class Controller:
         intent = next((i for i in self.intents if i.id == answer.intent), None)
         if intent is None or intent.id == "halt":         # the safe word only when "trąbka" itself is heard, never guessed
             return Outcome("ignored", "llm: not a command", via="llm", extra=extra)
+        if self.persona_cfg.get("explicit_only", False) and not self._said_as_command(transcript, intent):
+            return Outcome("ignored", "llm: a guess, not a clear command", intent.id, answer.confidence, "llm", extra)
         needed = intent.llm_min_confidence if intent.llm_min_confidence is not None else float(self.llm_cfg["min_confidence"])
         if not answer.addressed:
             return Outcome("ignored", "llm: not said to me", intent.id, answer.confidence, "llm", extra)
@@ -3704,9 +4053,18 @@ class Controller:
         self._track_lock(m.intent)
         if any("LubeLauncher" in st["action"] for st in steps):
             self._last_lube = now
+        if any(FILM_BACK.search(st["action"]) for st in steps):
+            self._off_film = False                           # "wróć do filmu": on the film again, leaving it asks again
+        elif any(st["action"].endswith("::Halt") for st in steps):
+            self._off_film = True
         if self.dry_run:
             return Outcome("dry-run", f"would run {len(steps)} step(s)", m.intent.id, m.score, via, extra or {})
-        self.run_steps(steps)
+        # his own command (keys, the safe word, the cooldown, or one he confirmed) runs whole
+        self._film_exit_ok = via == "key" or m.intent.id in FILM_EXIT_FREE or self._off_film
+        try:
+            self.run_steps(steps)
+        finally:
+            self._film_exit_ok = False
         self._remember(m.intent.id if m.intent.id != "improvise" else "improvised " + "+".join((extra or {}).get("plan", [])))
         outcome = Outcome("executed", "", m.intent.id, m.score, via, extra or {})
         if m.intent.id.startswith("machine_"):

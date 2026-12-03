@@ -42,8 +42,9 @@ class Orders(Server):
     def test_reporting_the_order_done_grants_the_request(self):
         self.c.persona_cfg = cfg(1.0)
         self.say("kochanie, ruchaj mnie mocniej", request="hard")
-        done = self.c._task["done"][0]
-        o = self.say(done, request="none", granted="Grzeczna. Masz.")
+        o = self.say(self.c._task["done"][0], request="none", granted="Grzeczna. Masz.")
+        self.assertNotEqual(o.status, "executed")              # 2026-12-03: the order's own verb is not enough
+        o = self.say("zrobione", request="none", granted="Grzeczna. Masz.")
         self.assertEqual(o.status, "executed")
         self.assertEqual(o.intent, "hard")
         self.assertEqual(o.extra["decision"], "owed")
@@ -72,8 +73,11 @@ class Orders(Server):
     def test_done_words_count_while_she_speaks(self):
         self.c.persona_cfg = cfg(1.0)
         self.say("kochanie, ruchaj mnie mocniej", request="hard")
-        singles = [d for d in self.c._task["done"] if len(d.split()) == 1] or TD["done_words"][:1]
-        self.assertIn(singles[0], self.c.task_done_words())
+        self.assertIn("zrobione", self.c.task_done_words())
+        self.assertIn("gotowe", self.c.task_done_words())
+        own = [d for d in self.c._task["done"] if len(d.split()) == 1 and d not in TD["done_words"]]
+        for d in own:
+            self.assertNotIn(d, self.c.task_done_words())      # explicit_done: only the word she names
 
 
 class OrderAndDefiance(Server):
@@ -98,7 +102,9 @@ class OrderAndDefiance(Server):
 
 class Bank(Server):
     def test_every_order_is_met_by_each_of_its_own_done_phrases(self):
+        # without explicit_done (the old, loose way) the order's own verbs count too
         self.c.persona_cfg = cfg(1.0)
+        self.c.persona_cfg["manners"] = dict(self.c.persona_cfg["manners"], task_demands=dict(TD, explicit_done=False))
         for kind, tasks in TD["tasks"].items():
             for t in tasks:
                 for done in t["done"]:
@@ -128,7 +134,7 @@ class Rewards(Server):
             self.c.rng.seed(seed)
             self.runs.clear()
             self.order()
-            o = self.say("wypinam")
+            o = self.say("zrobione")
             self.assertEqual((o.status, o.intent), ("executed", "task_reward"))
             kinds.add(o.extra["reward"])
             actions = [st["action"] for steps in self.runs for st in steps]
@@ -168,7 +174,7 @@ class Rewards(Server):
         self.c.persona_cfg = cfg(1.0)
         self.say("kochanie, ruchaj mnie mocniej", request="hard")
         self.order()
-        o = self.say(self.c._task["done"][0], request="none")
+        o = self.say("gotowe", request="none")
         self.assertEqual(o.intent, "hard")
 
 
@@ -252,12 +258,17 @@ class OrdersInNarration(Server):
         self.assertTrue(self.c._spont_task["done"])
 
     def test_the_reward_is_not_said_the_same_way_twice_in_a_row(self):
-        tails = self.c.persona_cfg["narration"]["tasks"]["rewards"]["tails"]
+        rewards = self.c.persona_cfg["narration"]["tasks"]["rewards"]
+        tails, heads = rewards["tails"], rewards["head_repeats"]
         said = []
-        for _ in range(8):
+        while len(said) < 8:
             line = self.first_line()
-            said.append(next(t for t in tails if line.endswith(t)))
+            tail = next((t for t in tails if line.endswith(t)), None)
             self.c._spont_task = None
+            if tail is None:                                  # "Powtórz: ..." - the reward phrase goes in front
+                self.assertTrue(any(line.startswith(h) for h in heads), line)
+                continue
+            said.append(tail)
         self.assertTrue(all(a != b for a, b in zip(said, said[1:])), said)
         self.assertGreater(len(set(said)), 4, said)
 
@@ -614,21 +625,23 @@ class FourthSession(Server):
         self.assertEqual(o.intent, "machine_toggle")
 
     def test_both_launchers_to_one_side(self):
-        for text, intent, side in (("kochanie, dwa chuje do buzi", "launchers_front", "front"),
-                                   ("kochanie, dwa chuje do dupy", "launchers_rear", "rear"),
-                                   ("kochanie, dwa chuje normalnie", "launchers_default", "default")):
-            self.clock.t += 5
+        # user 2026-12-01: only cum words set the launchers' side; no shot comes with it
+        for text, intent, side in (("kochanie, sperma do ust", "launchers_front", "front"),
+                                   ("kochanie, spuszczaj mi się do dupy", "launchers_rear", "rear"),
+                                   ("kochanie, sperma normalnie", "launchers_default", "default")):
+            self.clock.t += 25
             o = self.say(text)
             self.assertEqual((o.status, o.intent), ("executed", intent), text)
             self.assertEqual(self.runs[-1], [{"action": "{target}::Hismith::LaunchersSide::Set", "args": [side]}])
-        for text in ("kochanie, zamień chuje", "kochanie, chuje na odwrót", "kochanie, zamień piu piu"):
-            self.clock.t += 10
+        for text in ("kochanie, sperma odwrotnie", "kochanie, zamień spermę", "kochanie, spuszczaj mi się na odwrót"):
+            self.clock.t += 25
             o = self.say(text)
             self.assertEqual((o.status, o.intent), ("executed", "launchers_swap"), text)
             self.assertEqual(self.runs[-1], [{"action": "{target}::Hismith::LaunchersSide::Swap", "args": []}])
-        for text, intent in (("kochanie, dwie pały do ust", "launchers_front"), ("kochanie, oba od tyłu", "launchers_rear"),
-                             ("kochanie, piu piu do przodu", "launchers_front"), ("kochanie, chuje jak było", "launchers_default")):
-            self.clock.t += 10
+        for text, intent in (("kochanie, spuszczaj mi się oboma chujami w usta", "launchers_front"),
+                             ("kochanie, spuszczaj mi się oboma chujami na twarz", "launchers_front"),
+                             ("kochanie, sperma z tyłu", "launchers_rear"), ("kochanie, sperma jak było", "launchers_default")):
+            self.clock.t += 25
             self.assertEqual(self.say(text).intent, intent, text)
 
     def test_the_new_lines_are_in_the_bank(self):
@@ -877,3 +890,28 @@ class RepeatWord(Server):
                 self.assertNotIn("Szepnij, głośno", out)
         self.assertLess(sum("owtórz" in w for w in words), len(words) // 3, words)
         self.assertEqual(self.c.vary_repeat_word("Dziękuję, że się nie powtarzasz."), "Dziękuję, że się nie powtarzasz.")
+
+
+class ExplicitDone(Server):
+    """user 2026-12-03: an order is done only when he says the word she named (2026-12-02: "Już.", "Dziękuję.",
+    "Na ręko Mario chciał..." paid shots); every rewarded order names it"""
+    order = Rewards.order
+    def test_noise_and_thanks_do_not_count(self):
+        for text in ("Już.", "Dziękuję.", "wypinam", "tak pani", "Na ręko Mario chciał, a Roma nie wypuścił już stamtąd."):
+            self.order()
+            o = self.say(text)
+            self.assertNotEqual(o.intent, "task_reward", text)
+
+    def test_the_named_words_count(self):
+        for text in ("zrobione", "Gotowe!", "kochanie, zrobiłam", "wykonane"):
+            self.c._last_lube = -1e9
+            self.order()
+            o = self.say(text)
+            self.assertEqual(o.intent, "task_reward", text)
+
+    def test_every_tail_names_a_done_word(self):
+        r = P["narration"]["tasks"]["rewards"]
+        self.assertEqual(float(r["tail_share"]), 1.0)
+        words = {w.lower() for w in TD["done_words"]}
+        for tail in r["tails"] + [TD["tail"]]:
+            self.assertTrue(any(w in tail.lower() for w in words), tail)

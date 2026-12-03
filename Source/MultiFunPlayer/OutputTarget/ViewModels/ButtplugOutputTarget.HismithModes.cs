@@ -790,6 +790,7 @@ internal sealed partial class ButtplugOutputTarget
         SaveHismithSideSettings(settings);
         SaveMachineSideSettings(settings);
         SaveLauncherSideSettings(settings);
+        SaveKnownDevices(settings);
     }
 
     private void LoadHismithModeSettings(JObject settings)
@@ -808,6 +809,7 @@ internal sealed partial class ButtplugOutputTarget
         LoadHismithSideSettings(settings);
         LoadMachineSideSettings(settings);
         LoadLauncherSideSettings(settings);
+        LoadKnownDevices(settings);
     }
 
     // Cooldown ("tryb uspokajania"): over HismithCooldownSeconds (default 5 min) every side winds down smoothly from

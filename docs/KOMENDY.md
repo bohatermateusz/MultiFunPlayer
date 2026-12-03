@@ -6,6 +6,13 @@ nic się nie dzieje. Po samym „kochanie" i dłuższej pauzie masz 6 sekund na 
 po swojemu, model się domyśli, o co chodzi. Nie musisz mówić dokładnie tak, jak w tabelach – to tylko
 przykłady, które działają na pewno (bez modelu, od razu).
 
+## Wyraźne polecenia i potwierdzenie w filmie (od 2026-12-01)
+
+* **Zero domyślania:** Pani robi coś z maszynami tylko wtedy, gdy powiesz polecenie wprost - frazą z listy albo zdaniem, w którym padają słowa tego polecenia (strzał: spuść / zalej / sperma; tempo: szybciej / mocniej / ruchaj mnie; tryb: „tryb …”; uspokojenie: wolniej / za mocno / boli / dość; powrót: film / skrypt / normalnie). Szum, jęk czy zdanie z opowieści („Ja.”, „Kita semua”) niczego nie uruchomią.
+* **Wyjście z filmu wymaga potwierdzenia:** gdy film gra swoje skrypty, polecenie, które wyprowadza maszynę z filmu (szybciej / wolniej / głębiej / płycej, tryb, dość, niespodzianka, utrzymaj to, sekwencja), najpierw pyta: **„Czy na pewno chcesz wyjść z trybu filmu?”**. Powiedz **„tak”** (też: potwierdzam, na pewno, jasne, dawaj) w ciągu 15 s - albo **„nie”**: „Dobrze. Zostajemy przy filmie.” Po „tak” kolejne polecenia już nie pytają, aż powiesz **„wróć do filmu”**.
+* **Bez pytania:** „trąbka”, „trąbka uspakajająca”, strzały, przełączanie stron S2 i PiuPiu, „wróć do filmu”, pauza / graj oraz klawisze.
+* W filmie Pani sama nie rusza maszyny (nagroda to wtedy strzał, nie „mocniej”).
+
 ## Słowo bezpieczeństwa
 
 | Powiedz | Co się stanie |
@@ -83,6 +90,30 @@ W trybie „szybciej / głębiej" też działają – zmieniają sam tryb.
 | zapętl to · powtórz to · w kółko · ten moment | ostatnie 5 s skryptu w kółko (film gra dalej) |
 | koniec pętli · wyłącz pętlę | pętla wyłączona |
 
+**Film zatrzymany (od 2026-12-03):** Pani mówi dalej, w tempie zwykłej narracji, z banku fantazji (nie ze scenariusza).
+Linie scenariusza czekają na swoją minutę: po wznowieniu idą dalej od tego miejsca. Zdanie w toku nie jest ucinane przy pauzie.
+Cisza w pauzie jak dawniej: `persona.narration.while_paused.enabled: false`.
+
+| Powiedz (film gra albo stoi, bez „kochanie”) | Co się stanie |
+|---|---|
+| przełącz na bank · przełącz na bank fantazji | Pani czyta z banku fantazji zamiast scenariusza (do odwołania) |
+| przełącz na scenariusz · wróć do scenariusza | znowu scenariusz, od bieżącej minuty (bez nadrabiania) |
+
+**Za każdym razem coś nowego:** kwestia scenariusza, która już dziś padła (przewinięcie wstecz, drugie obejrzenie,
+restart), nie wraca - w jej miejscu pada kwestia innego wariantu z tej samej chwili (strzał zostaje strzałem), a gdy
+tych zabraknie, świeża linia z banku na ten sam temat.
+
+**W filmie ze scenariuszem:** na jęki („Mhm.”, „Ach…”) odpowiada najwyżej raz na 4 minuty (`moans.script_gap_seconds`),
+bez zaczepek typu „mów, kim jesteś” (`initiative.nudge_in_script`).
+
+**Nagrody za polecenia:** każde polecenie z nagrodą mówi, jakie słowo powiedzieć („…powiedz: zrobione” / „gotowe”).
+Liczy się tylko: zrobione, zrobiłam/zrobiłem, gotowe/gotowa, wykonane (przy „Powtórz: …” – powtórzone zdanie);
+„już”, „dziękuję”, „tak pani” już nie.
+
+**Pytanie „Czy na pewno chcesz wyjść z trybu filmu?”** czeka 15 s na „tak” albo „nie” (na początku wypowiedzi
+albo krótko). Szum, głos z filmu i jej echo go nie zamykają; inna komenda („trąbka”, „zalej mnie”) wykona się,
+a pytanie przepada; brak odpowiedzi = zostajesz w filmie.
+
 ## Gdy mówisz po swojemu
 
 Powiedz, co chcesz, po „kochanie" – np. „kochanie, mógłbyś przyspieszyć", „kochanie, daj mi szóstkę",
@@ -127,7 +158,19 @@ Tempo, głębokość, tryby, blokada i strony zmieniają się **tylko na Twoją 
 
 Nawet na komendę „szybciej" działa najwyżej 3 razy (do x1,73 tempa filmu), a „głębiej" najwyżej 2 razy (do 25 punktów głębiej niż film). „Wolniej" i „płycej" bez tego limitu.
 
-**Oba PiuPiu naraz:** „dwa chuje z przodu / na przód / do buzi", „dwa chuje z tyłu / na tył / do dupy", „dwa chuje normalnie", „zamień chuje". Oba idą wtedy za skryptem strzałów tej strony.
+**Kto czego słucha (od 2026-12-01):** słowa o ruchaniu sterują **maszyną S2**, słowa o spermie sterują **PiuPiu**. Bez „kochanie”.
+
+| Chcę | Powiedz (przykłady) | Co się dzieje |
+|---|---|---|
+| S2 do ust | „ruchaj moje usta”, „dymaj mnie oboma chujami z przodu”, „wyruchaj mi gardło” | S2 przechodzi na przód, tempo bez zmian |
+| S2 od tyłu | „ruchaj mnie od tyłu”, „dymaj mnie od tyłu oboma chujami”, „pieprz mnie w dupę” | S2 przechodzi na tył, tempo bez zmian |
+| oba PiuPiu z przodu | „sperma z przodu / naprzód”, „sperma z obu chujów do ust”, „niech oba strzelają mi do ust”, „spuszczaj mi się oboma chujami na twarz” | oba strzelają za skryptem przodu, **bez strzału teraz** |
+| oba PiuPiu z tyłu | „sperma z tyłu”, „obie spermy do tyłu”, „oba chuje niech się spuszczają do dupy”, „spuszczaj mi się do dupy” | oba strzelają za skryptem tyłu, bez strzału teraz |
+| PiuPiu jak było | „sperma normalnie”, „sperma default”, „sperma tak jak było” | każdy na swojej stronie |
+| PiuPiu na odwrót | „sperma odwrotnie”, „spuszczanie się odwrotnie” | każdy na drugą stronę (powtórzenie w ciągu 20 s nic nie robi) |
+| strzał teraz | „zalej mnie od przodu / od tyłu”, „spuść mi się od przodu / do ust / od tyłu” | strzał z tej strony |
+
+Samo „ruchaj mnie” / „ruchaj mnie mocniej” (bez strony) działa jak dotąd: mocniej. Opis („czuję, jak mnie rucha”) nic nie przełącza. Stare „dwa chuje z przodu”, „zamień chuje” już nie działają.
 
 **Opowieści z banku:** ona opowiada jeden scenariusz przez 3–5 kwestii z rzędu, potem następny, i przechodzi przez cały bank, zanim cokolwiek wróci (`persona.narration.story`). To, co powiesz na głos, od razu staje się scenariuszem. Kwestie padają częściej (co kilkanaście sekund zamiast co minutę–dwie).
 
