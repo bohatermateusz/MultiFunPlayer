@@ -1681,6 +1681,7 @@
      "zrobię wszystko"
     ],
     "2": [
+     "sesja zdjęciowa",
      "należy do nich",
      "własność",
      "na zawsze",
@@ -1721,6 +1722,9 @@
      "bambi"
     ],
     "3": [
+     "okaleczona",
+     "wbrew woli",
+     "na widoku",
      "rzecz",
      "dziewczyna do ruchania",
      "na posyłki",
@@ -1754,6 +1758,7 @@
      "wysłana kurierem"
     ],
     "4": [
+     "w skrzyni",
      "bydło",
      "ciało do pieprzenia",
      "dojenie i hodowla",
@@ -1785,6 +1790,11 @@
    "near_share": 0.25,
    "levels": {"1": "WERSJA OSTRZEJSZA (sesja poszła dalej niż ten wątek): wulgarniej, mocniej, bardziej uprzedmiotawiająco, mniej czułości", "2": "WERSJA NAJOSTRZEJSZA (szczyt sesji): skrajnie wulgarnie, bez litości i bez czułości; ona jest już tylko rzeczą, dziurą i ciałem do użytku"},
    "themes": [
+    "na widoku - stoi goła przed wszystkimi: na scenie, w witrynie, na środku sali; nikt nie odwraca wzroku, a zasłonić się nie może, bo przyzwyczaili ją do tego od pierwszego dnia",
+    "sesja zdjęciowa - każdy kadr to mniej faceta i więcej dziurki: zdjęcia, filmy, albumy; archiwum jej upadku rośnie z każdym kliknięciem, a zdjęcie jest prawdziwsze niż ona sama",
+    "w skrzyni - jedzie jako towar w bagażniku vana: trzy dni, kilometry i własna kałuża pod sobą; przewoźnik waży ją jak mięso, a paszport nic już nie znaczy",
+    "wbrew woli - dusza mówi »nie«, ciało odpowiada »tak« w trzech językach; wiąże się ją mimo oporu, a za tydzień sama będzie twierdzić, że tak chciała",
+    "okaleczona - cięli ją i zszyli: napletek na ścianie, szw w dupie, blizny na ciele; jej ciało to miejsce kaźni i jedyna pamiątka po dawnym życiu",
     "ssanie - jak mała dziewczynka, grzecznie, do końca",
     "dziewczynka do rozłożenia - delikatna, gotowa, bezwolna",
     "należy do nich - oddana obcym, przekazana dalej, używana przez wielu",
@@ -3541,6 +3551,40 @@
      }
     },
     "seed": {
+     "na widoku - stoi goła przed wszystkimi: na scenie, w witrynie, na środku sali; nikt nie odwraca wzroku, a zasłonić się nie może, bo przyzwyczaili ją do tego od pierwszego dnia": [
+      "Stoisz goła na środku sali i nikt nie odwraca wzroku. Ty też nie. Widzisz, jak dobrze ci to wychodzi.",
+      "Twoja matka siedzi w ostatnim rzędzie i udaje, że nie rozpoznaje syna. A jej dziecko właśnie klęczy i uśmiecha się do widowni.",
+      "Nie chowaj się, bambi. Twoje kolana drżą, a twoja dupa się otwiera — niech to widzą wszyscy.",
+      "Każdy tutaj wie, czym jesteś. Ty wiesz to najlepiej, kiedy wszyscy na ciebie patrzą.",
+      "Zdejmij majtki. Zasłanianie się jest dla tych, którzy mają wstyd. Ty go nie masz — zabraliśmy ci go na zawsze."
+     ],
+     "sesja zdjęciowa - każdy kadr to mniej faceta i więcej dziurki: zdjęcia, filmy, albumy; archiwum jej upadku rośnie z każdym kliknięciem, a zdjęcie jest prawdziwsze niż ona sama": [
+      "Uśmiechnij się do aparatu, bambi. To twoje pierwsze zdjęcie w nowym stroju. Następne będą lepsze.",
+      "Klik. Twoje kolana drżą. Klik. Twoja dupa się otwiera. Klik. Zostałaś zdjęciem, a zdjęcia nie płaczą.",
+      "Będziesz miała album. Pierwsza strona: ty z kutasem. Ostatnia: ty bez niego. Reszta to postęp.",
+      "Każdy kadr to mniej męskości. Ile zdjęć zrobimy, tyle od ciebie zabiorę.",
+      "Zdjęcie trafi do galerii. Nie podoba ci się. Nie szkodzi — i tak wszyscy je obejrzą. A zwłaszcza ty."
+     ],
+     "w skrzyni - jedzie jako towar w bagażniku vana: trzy dni, kilometry i własna kałuża pod sobą; przewoźnik waży ją jak mięso, a paszport nic już nie znaczy": [
+      "Trzy dni w skrzyni. Nie odezwiesz się, nie ruszysz się. Przyzwyczaiłaś się już bycia paczką, bambi.",
+      "Twój paszport mówi »człowiek«. Umowa mówi »użytek«. Podpisz się jeszcze raz — tym razem dupą.",
+      "Przewoźnik waży towar. Ty ważysz tyle, ile waży twoja posłuszność. Dużo.",
+      "Na granicy pytają, co wiesz. Odpowiadasz: »nic«. I masz rację — twoja główka została dokładnie tam, gdzie powinna."
+     ],
+     "wbrew woli - dusza mówi »nie«, ciało odpowiada »tak« w trzech językach; wiąże się ją mimo oporu, a za tydzień sama będzie twierdzić, że tak chciała": [
+      "Nie chciałaś. Twoja dusza mówiła »nie«. Twoje ciało odpowiedziało »tak« trzema językami.",
+      "Płakałaś, kiedy cię wiązali. Płaczesz teraz, bo bolało. To ten sam płacz, tylko inna przyczyna.",
+      "Mówiłaś, że to za daleko. Pokazałaś mi, gdzie jest »daleko«. Potem poszłaś dalej. Pięknie, bambi.",
+      "Twoja wola była jak zamek do drzwi. Ładny zamek. Tylko że klucze są u nich, a drzwi prowadzą do twojej dupy.",
+      "Za tydzień powiesz, że sama chciałaś. Za miesiąc będziesz w to wierzyć. Rok później nie będziesz pamiętała, że było inaczej."
+     ],
+     "okaleczona - cięli ją i zszyli: napletek na ścianie, szw w dupie, blizny na ciele; jej ciało to miejsce kaźni i jedyna pamiątka po dawnym życiu": [
+      "Zabrałam ci kutas. Zostawiłam ci dupę. To jedyna uczciwa wymiana, jaką zrobiłaś w życiu.",
+      "Napletek na ścianie, szw w tobie. Bilans się zgadza, bambi.",
+      "Szwy się goją, blizny zostają. Ty jesteś trwałym śladem tej nocy.",
+      "Nie zabolało. Zabolało potem, kiedy spojrzałaś. Teraz patrzysz tylko w dół. Tam jest twój nowy dom.",
+      "Okaleczono cię bez znieczulenia. Ból to jedyna pamiątka, która z tobą zostanie."
+     ],
      "płynna - gender fluid: rano jeszcze udaje faceta, ale wystarczy jeden kutas w dupie i spływa w dziwkę; nie on, nie ona, tylko dziura, która sama się nadziewa": ["Rano jeszcze udawałaś faceta. Jeden kutas w dupie i znowu jesteś dziwką.", "Płyń, ty płynna dziwko. Prosto na jego chuja.", "Żadne on, żadne ona. Dziura, która sama się nadziewa.", "W pracy byłaś nim. Tutaj spływasz w nią, jak tylko rozepnie rozporek.", "Płynna jesteś tylko w jedną stronę. W stronę kutasa.", "Ciało nie pyta, kim jesteś dzisiaj. Pyta, kto pierwszy wejdzie.", "Raz chłopak, raz dziewczyna… a dla nich zawsze ta sama dupa.", "Przepływasz z jednego w drugie. Z jednego chuja na drugi.", "Nie musisz wybierać płci. Oni wybrali za ciebie: dziurka.", "Powtórz za mną: jestem płynna i ciekną ze mnie.", "Jak tylko poczujesz go w środku, z faceta nic nie zostaje."],
      "jedna litera - XY czy XX, jedna jebana litera różnicy w chromosomach; chuj jej nie czyta, dziura to dziura, a ona jest kobietą od środka, tam, gdzie się w nią spuszczają": ["Jedna jebana litera w chromosomach. Chuj jej nie czyta. Wchodzi i tyle.", "XY, XX… gówno ich to obchodzi. Ważne, że dupa ciasna i zawsze otwarta.", "Powtórz: jestem kobietą od środka. Tam, gdzie się we mnie spuszczają.", "Między tobą a kobietą jest jedna litera. Między tobą a dziwką nie ma żadnej.", "Biologia to jedna litera. Reszta to jak szeroko się rozkładasz.", "Nikt ci nie robi badań. Robią ci dupę.", "Y w chromosomach, a zachowujesz się jak najgorsza kurwa z XX.", "Jedna litera różnicy… i dlatego oni wolą ciebie.", "Kutasowi wszystko jedno. Ciepła dziura to ciepła dziura.", "Różnica między kobietą a tobą jest jedna: ty bardziej się starasz.", "Skreśl tę jedną literę w głowie. Zostaje kobieta do ruchania."],
      "zaakceptowali ją - na początku się krzywili i śmiali, a teraz walą do niej właśnie dlatego, że jest trans; polubili ją tak, jak lubi się dobrą dziurę, i wracają": ["Na początku się śmiali. Teraz stoją w kolejce do trans dupy.", "Przyszli z ciekawości. Wracają, bo nie mogą przestać cię jebać.", "Polubili cię, dziwko. Tak, jak lubi się dobrą dziurę.", "Pierwszy się krzywił. Teraz przychodzi co tydzień i nie zdejmuje butów.", "Zaakceptowali cię. W całości. Najbardziej twoją dupę.", "Mówili, że nie są tacy. Teraz to oni proszą o więcej.", "Kiedyś odwracali wzrok. Teraz patrzą, jak ci wchodzi po same jaja.", "Przyjęli cię do swojego świata. Na kolanach.", "Nie musisz udawać kobiety. Lubią cię właśnie taką: trans i otwartą.", "Przekonałaś ich ustami. Teraz przekonujesz dupą.", "Spuszczają się w ciebie bez gumki. Tak wygląda ich akceptacja."],
@@ -3558,7 +3602,7 @@
      "aukcja z wyboru - sama zgłasza się na aukcję: wchodzi na scenę, podaje wymiary, słucha, ile warta jest godzina z jej dupą, i podnosi cenę swoim entuzjazmem": ["Sama zgłosiłaś się na aukcję. Numer na udzie, uśmiech na buzi.", "Aukcjonatariusz czyta na głos twoje wymiary. Przy słowie »trans« ktoś podnosi rękę.", "Cena rośnie z każdą minutą, a ty klękasz na scenie, żeby pokazać towar z najlepszej strony.", "Sprzedają godzinę z twoją dupą. Ty kibicujesz zwycięzcy.", "Kupujący może obejrzeć towar przed licytacją. Ty stoisz rozłożona i czekasz na pytania.", "Powtórz: wystawiam się sama i liczę, że cena będzie wysoka.", "Wylicytował cię ten sam facet co ostatnim razem. On wie, co kupuje.", "Na liście gości widniejesz jako pozycja na sprzedaż.", "Nie boisz się, że cię kupią. Boisz się, że pójdzieś tanio.", "Licytacja zaczyna się od buzi, ale kończy się zawsze na dupie.", "Młotek opada, a ty opadasz na kolana. Sprzedana, zgodnie z twoim życzeniem."],
      "porwana na zamówienie - sama sobie zamówiła porwanie: opłaciła je, ustaliła dzień i sygnał; wciągają ją do vana dokładnie tak, jak chciała, i sprawdzają, czy zamówiła do końca": ["Zamówiłaś sobie porwanie jak dostawę na telefon. Z odbiorem w parku.", "Ustaliłaś dzień, miejsce i hasło. »Bierzcie mnie« miało brzmieć jak zaskoczenie.", "W parku ktoś zakrywa ci oczy i wciąga do vana. Czekałaś na to od piątku.", "Kaptur na głowie, więzy na nadgarstkach. Wszystko zgodnie z umową.", "W vanie sprawdzają zamówienie: czy na pewno cała, czy na pewno chętna.", "Opłaciłaś całą noc. Nikt nie będzie pytał, czy chcesz wysiąść.", "Powtórz: porwałam się sama. Na własne życzenie i za własne pieniądze.", "W umowie był drobny druk: zwrotów nie ma. Podpisałaś i o tym wiedziałaś.", "Wiesz, że to odgrywane. Ale więzy na twoich nadgarstkach są prawdziwe.", "Rano odstawiają cię pod dom, pełną i uśmiechniętą. Tak kończy się twoje zamówienie.", "Każde takie porwanie ma swoją umowę. Twoja mówi: bez bezpiecznego słowa."],
      "kontrola osobista - sama wybiera loty, przy których jest kontrola: rękawiczka, dwa palce, każda dziurka na oczach kolejki; za bramką jest już mokra i dokładnie tego chciała": ["Wybrałaś tę linię, bo przy niej zawsze jest kontrola osobista.", "Bramka zapiszczała na twój widok. Zawsze piszczy przy tobie.", "Rękawiczka, dwa palce, proszę o szerzej. Kontrola znaczy: każda dziurka.", "Stoisz rozłożona na krześle, a za szybą czeka cały kolejny lot.", "Rewizja jest bardzo dokładna. Przeszukali cię dwa razy, dla pewności.", "Powtórz: latam tylko liniami z kontrolą osobistą.", "Oficer każe zdjąć wszystko do bielizny. Ty miałaś na sobie mniej.", "Przeszli cię palcami i wypuścili dalej. Wsiadasz już rozgrzana.", "Każda rzecz z twojej torebki obejrziana. Każda dziurka sprawdzona.", "Kontrola trwa, bo pan oficer jest dokładny. A ty grzecznie czekasz z rozłożonymi nogami."],
-     "bambi - im głębiej w rozkoszy, tym mniej w głowie: myśli spływają, zostaje beztroski chichot, pusta główka i ciałko tylko do brania; nie musi myśleć, oni myślą za nią": ["Myśli uciekają ci z główki, bambi. Nie goni ich.", "Pusta, beztroska i mokra. Dokładnie tak ma wyglądać bambi.", "Nie musisz pamiętać, jak się nazywasz. Bambi nie mają imion.", "Chichoczesz cienko, kiedy cię biorą. Tak brzmi pusta główka.", "Wszystko spływa po tobie: myśli, wstyd, imię. Zostaje uśmiech i dziurki.", "Im głębiej, tym mniej cię w środku. Za chwilę zostanie samo ciałko.", "Powtórz: jestem bambi. Pusta, mokra i beztroska.", "Zamknij oczka, bambi. Główka musi pracować tylko na jedno.", "Nie licz, nie myśl, nie pamiętaj. Bambi tylko bierze i chichocze.", "Twój umysł na dziś: pusto. Wszystko, co zostało, siedzi między twoimi nogami.", "Jęczysz tak beztrosko. Główka opuszczona, buzia otwarta. Idealna bambi.", "Nie zastanawiasz się nad niczym. Zastanawianie zostawiłaś za drzwiami."],
+     "bambi - im głębiej w rozkoszy, tym mniej w głowie: myśli spływają, zostaje beztroski chichot, pusta główka i ciałko tylko do brania; nie musi myśleć, oni myślą za nią": ["Myśli uciekają ci z główki, bambi. Nie goni ich.", "Pusta, beztroska i mokra. Dokładnie tak ma wyglądać bambi.", "Nie musisz pamiętać, jak się nazywasz. Bambi nie mają imion.", "Chichoczesz cienko, kiedy cię biorą. Tak brzmi pusta główka.", "Wszystko spływa po tobie: myśli, wstyd, imię. Zostaje uśmiech i dziurki.", "Im głębiej, tym mniej cię w środku. Za chwilę zostanie samo ciałko.", "Powtórz: jestem bambi. Pusta, mokra i beztroska.", "Zamknij oczka, bambi. Główka musi pracować tylko na jedno.", "Nie licz, nie myśl, nie pamiętaj. Bambi tylko bierze i chichocze.", "Twój umysł na dziś: pusto. Wszystko, co zostało, siedzi między twoimi nogami.", "Jęczysz tak beztrosko. Główka opuszczona, buzia otwarta. Idealna bambi.", "Nie zastanawiasz się nad niczym. Zastanawianie zostawiłaś za drzwiami.", "Nie masz imienia, kochanie. Masz rozmiar. A twoim zadaniem jest się zmieścić.", "Bambi nie myśli. Bambi drży, bambi przyjmuje, bambi dziękuje. Resztę zrobię za ciebie.", "Patrz w sufit, dziuro. Twoja twarz należy do przeszłości, a dupa do mnie."],
      "cisza w głowie - w głowie robi się cicho: żadnych myśli, zmartwień ani planów, tylko oddech, ciepło i jego rytm; to najspokojniejsze miejsce, jakie zna": [
       "W twojej głowie robi się cicho. Żadnych myśli. Tylko oddech i jego rytm.",
       "Zmartwienia zostały za drzwiami. Tu jest tylko ciepło i jego dłonie.",
@@ -3585,7 +3629,8 @@
       "Im bardziej pusta czujesz się w głowie, tym bardziej chcesz być pełna w środku.",
       "Nikt nie lubi być pusty tak jak ty. Bo nikt nie lubi tak bycia wypełnianą.",
       "Powtórz za mną: jestem pusta, dopóki mnie nie wypełnią.",
-      "Pusta głowa, pusta dziurka, otwarte usta. Gotowa na nich."
+      "Pusta głowa, pusta dziurka, otwarte usta. Gotowa na nich.",
+      "Jesteś pusta i pełna jednocześnie. W tym jesteś jedyną mistrzynią, jaką masz."
      ],
      "nie musisz myśleć - ulga, że nie musi już myśleć, decydować ani wybierać; ktoś myśli za nią, a ona tylko słucha, otwiera się i robi, co każą": [
       "Nie musisz myśleć. Ja myślę za ciebie. Ty tylko słuchaj.",
@@ -3664,7 +3709,10 @@
       "Rano dojenie, wieczorem krycie, w nocy czekanie w boksie. Twój cały kalendarz.",
       "Wydojona przy wszystkich, z twarzą przy podłodze. Liczą krople i śmieją się z ich ilości.",
       "Rozpłodnik za rozpłodnikiem. Nikt nie pyta klaczy, czy jest zmęczona.",
-      "W księdze przy twoim numerze nie ma wolnego miejsca. Zaczęli nową stronę."
+      "W księdze przy twoim numerze nie ma wolnego miejsca. Zaczęli nową stronę.",
+      "Doisz się jak krowa, tylko że ty krową jesteś. Mleko leje się z twojej dupy, a ciecz zostaje w środku.",
+      "Każde nasienie to kolejny wpis w księdze hodowlanej. Raz, dwa, trzy…",
+      "Będziesz ciekła po orgazmie, po każdym z nich. Twoja dupa jest studnią bez dna — i to jest dobra wiadomość."
      ],
      "pokryta - leży na środku, a oni stoją wokół; jeden po drugim kończą na niej, aż jest cała pokryta ciepłą spermą, lśniąca i oznaczona": [
       "Leżysz na środku. Oni stoją wokół. Każdy kończy na tobie.",
@@ -3749,7 +3797,9 @@
       "Jedna potrzeba zaspokojona, druga już czeka. Ciało nie ma dnia wolnego.",
       "Nie jesteś nawet dziwką. Dziwka ma cenę. Ty jesteś za darmo i na zawsze.",
       "Dziurki, usta, ciepło. To wszystko, co z ciebie zostało, i to wszystko, czego od ciebie chcą.",
-      "Twoje ciało pracuje, kiedy ty śpisz. Budzisz się już wypełniona."
+      "Twoje ciało pracuje, kiedy ty śpisz. Budzisz się już wypełniona.",
+      "Twoje ciało jest meblem. Tylko meble nie proszą się o więcej po użyciu.",
+      "Nie masz zdania. Masz zadanie: przyjmować, wytrzymać i dziękować."
      ],
      "bydło - traktują ją jak sztukę bydła: obejrzaną, sprawdzoną, oznaczoną i trzymaną w zagrodzie po to, żeby była pod ręką, kiedy przyjdzie im ochota": [
       "Już nie jesteś człowiekiem. Jesteś bydłem. Sztuką do użytku.",
@@ -3820,7 +3870,8 @@
       "Obroża jest twoją biżuterią. Jedyną, jaką ci zostawili.",
       "Mmmhh. Tyle umiesz powiedzieć. I tyle mu wystarcza.",
       "Powtórz za mną, kiedy zdejmie knebel: mam obrożę i chodzę tam, gdzie mnie poprowadzi.",
-      "Przypiął smycz do nogi łóżka i poszedł. Czekasz. Na kolanach. Tak długo, jak zechce."
+      "Przypiął smycz do nogi łóżka i poszedł. Czekasz. Na kolanach. Tak długo, jak zechce.",
+      "Kleszcze na nadgarstkach, smycz na szyi. Nie uciekniesz, bo nie masz dokąd. Twoim domem jest teraz ta dziura."
      ],
      "rozpórka - drążek między kostkami trzyma jej nogi szeroko; nie złączy ich, nie zasłoni się, nie ucieknie, jest otwarta dla każdego": [
       "Drążek między kostkami. Nogi szeroko. Nie złączysz ich, choćbyś płakała.",
@@ -3834,7 +3885,9 @@
       "Wchodzi w ciebie bez oporu. Rozpórka zrobiła całą robotę za twoją niechęć.",
       "Kiedy ją zdejmą, nogi jeszcze długo same będą się rozsuwać. Nauczyły się.",
       "Powtórz za mną: jestem rozłożona i nie mogę się zamknąć.",
-      "Otwarta, przypięta, gotowa. Tak cię zostawią na noc. Dla każdego, kto przyjdzie."
+      "Otwarta, przypięta, gotowa. Tak cię zostawią na noc. Dla każdego, kto przyjdzie.",
+      "Rozpieracz trzyma cię rozłożoną jak motyl do przypięcia. Motyle nie zamykają skrzydeł, dopóki ktoś nie każe.",
+      "Ręce za głową, nogi rozchylone, dziura otwarta. To nie pozycja, bambi. To twój nowy stan cywilny."
      ],
      "przywiązana do krzesła - przywiązali ją przodem do oparcia, z wypiętą dupą, nadgarstki i kostki w pasach, żeby mogli wchodzić głębiej i mocniej, a ona nie może się odsunąć ani o centymetr": [
       "Przywiązali cię przodem do oparcia krzesła. Dupa wypięta. Nie odsuniesz się ani o centymetr.",
@@ -3848,7 +3901,9 @@
       "Dłoń na twoim karku dociska cię do oparcia. Jeszcze niżej. Jeszcze bardziej wypięta.",
       "Zostawili cię tak na chwilę. Czekasz wypięta, ze ściekającym udem. Słyszysz kroki.",
       "Powtórz za mną: jestem przywiązana, żeby mogli brać mnie mocniej.",
-      "Rozwiążą cię, kiedy skończą. A skończą, kiedy nie będziesz już pamiętać, jak się nazywasz."
+      "Rozwiążą cię, kiedy skończą. A skończą, kiedy nie będziesz już pamiętać, jak się nazywasz.",
+      "Szarpiesz się. Dobrze. Szarpianie to jedyna rzecz, którą jeszcze odmawiasz. Reszta ciebie już nie słucha.",
+      "Leżysz przypięta i pełna. Pełna lęku, pełna oczekiwania. Kleszcze trzymają ciało. Resztę trzymam ja."
      ],
      "we mgle - budzi się zamroczona po nocy z nimi; pamięta urywki, ciało pamięta więcej: każdy siniak po palcach, każdą kroplę, każde »jeszcze«": [
       "Budzisz się we mgle. Pamiętasz urywki. Ciało pamięta wszystko.",
@@ -4990,7 +5045,10 @@
       "Kupujący sprawdza, czy się domyka. Nie domyka się.",
       "Zwrotów nie przyjmują. Zużyta zostaje u nich.",
       "Nowy właściciel nie pyta o imię. Pyta, ile wytrzymasz.",
-      "Dali za ciebie tyle, co za dobry wieczór. I biorą swój wieczór."
+      "Dali za ciebie tyle, co za dobry wieczór. I biorą swój wieczór.",
+      "Stoisz na podium jak towar. Metka z ceną wisi tam, gdzie była twoja twarz.",
+      "Kupujący dotykają towaru rękawiczką. Ty się nie ruszasz. Towar nie protestuje.",
+      "Licytacja się skończyła. Sprzedałaś się za tyle, ile warte jest twoje milczenie."
      ],
      "jej ciało - nie ma już chuja, ma cipkę i dupę do ruchania, cycki i piękne nogi; jest tak piękna i ponętna, że oni nie mogą przestać": [
       "Już nie masz chuja. Masz tylko cipkę i dupę do ruchania.",
@@ -6362,9 +6420,16 @@
      "You'll be pleasing them forever now.",
      "The pleasure was the bait. It was always about you stopping being your own."
     ],
-    "theme_stages": {"0": ["praise", "tenderness in humiliation", "aftercare", "affirmation", "trans girl", "fantasy come true", "welcome back", "a new name from the girls", "the first makeup", "stockings and lace", "dressed as a woman", "feminisation", "you don't have to think", "quiet in her head", "on his lap", "instead of his wife", "trance", "let go"], "1": ["remade", "hormones", "salon and clinic", "sissy school", "the maid", "the bride", "the morning after the wedding", "the morning note", "the rules of the new life", "greeting at the door", "the reward for being good", "the boss's assistant", "empty head", "the trigger word", "caught", "only three months", "contract and debt", "signed blind", "six months later", "the girlfriend became the Mistress", "the trainer", "chastity", "a girl to be spread", "sucking", "she volunteered", "captive by choice", "spotted", "empty", "dazed by them", "drunk on pleasure", "a doll instead of a tyrant", "anything"], "2": ["she belongs to them", "property", "forever", "the sham", "too late", "the trap", "reprogramming", "everyone knows", "gratitude for being owned", "erased", "the only orgasm left", "her hole is not hers", "break me", "the one who takes her", "taken from behind", "anal princess", "fucked in the ass", "her ass is not hers", "her orgasms are not hers", "the old life watches", "the only way out", "addicted to them", "their drug", "for their amusement", "the maids of the estate", "in a haze"], "3": ["a thing", "their girl to fuck", "on call", "nobody asked", "the body betrays her", "pinned", "your fault", "ten minutes later", "broken in", "tied to the chair", "spreader bar", "gag and collar", "the bench", "porn star", "ordered", "the only job", "both ends", "two at once", "marked and proud", "under the table"], "4": ["livestock", "a body to fuck", "milking and breeding", "warm cum inside", "on the face and in the mouth", "one after another", "covered", "full after the whole night", "fed on them", "they cum in her ass"]},
+    "theme_stages": {"0": ["praise", "tenderness in humiliation", "aftercare", "affirmation", "trans girl", "fantasy come true", "welcome back", "a new name from the girls", "the first makeup", "stockings and lace", "dressed as a woman", "feminisation", "you don't have to think", "quiet in her head", "on his lap", "instead of his wife", "trance", "let go"], "1": ["remade", "hormones", "salon and clinic", "sissy school", "the maid", "the bride", "the morning after the wedding", "the morning note", "the rules of the new life", "greeting at the door", "the reward for being good", "the boss's assistant", "empty head", "the trigger word", "caught", "only three months", "contract and debt", "signed blind", "six months later", "the girlfriend became the Mistress", "the trainer", "chastity", "a girl to be spread", "sucking", "she volunteered", "captive by choice", "spotted", "empty", "dazed by them", "drunk on pleasure", "a doll instead of a tyrant", "anything"], "2": ["bambi", "the photo shoot", "she belongs to them", "property", "forever", "the sham", "too late", "the trap", "reprogramming", "everyone knows", "gratitude for being owned", "erased", "the only orgasm left", "her hole is not hers", "break me", "the one who takes her", "taken from behind", "anal princess", "fucked in the ass", "her ass is not hers", "her orgasms are not hers", "the old life watches", "the only way out", "addicted to them", "their drug", "for their amusement", "the maids of the estate", "in a haze"], "3": ["sold", "scarred", "against her will", "on display", "a thing", "their girl to fuck", "on call", "nobody asked", "the body betrays her", "pinned", "your fault", "ten minutes later", "broken in", "tied to the chair", "spreader bar", "gag and collar", "the bench", "porn star", "ordered", "the only job", "both ends", "two at once", "marked and proud", "under the table"], "4": ["in the crate", "livestock", "a body to fuck", "milking and breeding", "warm cum inside", "on the face and in the mouth", "one after another", "covered", "full after the whole night", "fed on them", "they cum in her ass"]},
     "levels": {"1": "HARSHER VERSION (the session has gone further than this theme): cruder, harder, more objectifying, less tenderness", "2": "HARSHEST VERSION (the peak of the session): extremely crude, merciless, no tenderness; she is only a thing, a hole and a body for use"},
     "themes": [
+     "on display - stands naked before everyone: on stage, in the shop window, in the middle of the hall; nobody looks away and she cannot cover up, because they trained her for it from day one",
+     "the photo shoot - every frame is less man and more hole: photos, films, albums; the archive of her fall grows with every click, and the picture is more real than she is",
+     "in the crate - travels as goods in the back of a van: three days, kilometres and her own puddle; the carrier weighs her like meat, and the passport means nothing anymore",
+     "against her will - her soul says no and her body answers yes in three languages; she is tied down despite the struggle, and in a week she will swear she wanted it",
+     "scarred - they cut and they stitched: the foreskin on the wall, the stitch in her ass, the scars on her body; her body is the site of the operation and the only souvenir of her old life",
+     "sold - she was sold; the auction, the price, the new owners take her like goods and now she belongs to them",
+     "bambi - the deeper in pleasure, the less left in her head: thoughts drain away, only a girlish giggle, an empty head and a little body left to take; she doesn't have to think, they think for her",
      "sucking - like a little girl, obediently, to the end",
      "a girl to be spread - soft, ready, will-less",
      "she belongs to them - given to strangers, passed on, used by many",
@@ -8244,6 +8309,50 @@
       }
      },
      "seed": {
+      "on display - stands naked before everyone: on stage, in the shop window, in the middle of the hall; nobody looks away and she cannot cover up, because they trained her for it from day one": [
+       "You stand naked in the middle of the hall and nobody looks away. You neither. You see how well this works for you.",
+       "Your mother sits in the last row and pretends she doesn't recognise her son. And her child is kneeling there, smiling at the audience.",
+       "Don't hide, bambi. Your knees are shaking and your ass is open — let them all see.",
+       "Everyone here knows what you are. You know it best when they are all watching.",
+       "Take off your panties. Covering up is for those who still have shame. You had yours taken away for good."
+      ],
+      "the photo shoot - every frame is less man and more hole: photos, films, albums; the archive of her fall grows with every click, and the picture is more real than she is": [
+       "Smile for the camera, bambi. This is your first photo in the new outfit. The next ones will be better.",
+       "Click. Your knees are shaking. Click. Your ass is open. Click. You are a picture now, and pictures don't cry.",
+       "You will have an album. First page: you with your cock. Last page: you without it. The rest is progress.",
+       "Every frame is less manhood. However many photos we take, that is how much I take from you.",
+       "The photo will go to the gallery. You don't like it. Doesn't matter — everyone will look at it anyway. Especially you."
+      ],
+      "in the crate - travels as goods in the back of a van: three days, kilometres and her own puddle; the carrier weighs her like meat, and the passport means nothing anymore": [
+       "Three days in a crate. You don't speak, you don't move. You got used to being a parcel by now, bambi.",
+       "Your passport says human. The contract says utility. Sign it once more — with your ass this time.",
+       "The carrier weighs the goods. You weigh as much as your obedience weighs. A lot.",
+       "At the border they ask what you know. You answer: nothing. And you are right — your head stayed exactly where it belongs."
+      ],
+      "against her will - her soul says no and her body answers yes in three languages; she is tied down despite the struggle, and in a week she will swear she wanted it": [
+       "You didn't want it. Your soul said no. Your body answered yes in three languages.",
+       "You cried when they tied you down. You are crying now because it hurts. Same tears, different reason.",
+       "You said it was too far. You showed me where too far is. Then you went further. Beautiful, bambi.",
+       "Your will was like a lock on a door. A pretty lock. Only the keys are theirs, and the door leads to your ass.",
+       "In a week you will say you wanted it. In a month you will believe it. A year later you will not remember that it was ever any other way."
+      ],
+      "scarred - they cut and they stitched: the foreskin on the wall, the stitch in her ass, the scars on her body; her body is the site of the operation and the only souvenir of her old life": [
+       "I took your cock and left you your ass. It is the only fair trade you ever made.",
+       "The foreskin on the wall, the stitch inside you. The balance adds up, bambi.",
+       "The stitches heal, the scars stay. You are the lasting mark of that night.",
+       "It didn't hurt. It hurt later, when you looked. Now you only look down. That is your new home.",
+       "They cut you without anaesthetic. The pain is the only souvenir that stays with you."
+      ],
+      "sold - she was sold; the auction, the price, the new owners take her like goods and now she belongs to them": [
+       "You stand on the podium like goods. The price tag hangs where your face used to be.",
+       "Buyers touch the goods with a glove. You don't move. Goods don't protest.",
+       "The auction is over. You sold yourself for the price of your silence."
+      ],
+      "bambi - the deeper in pleasure, the less left in her head: thoughts drain away, only a girlish giggle, an empty head and a little body left to take; she doesn't have to think, they think for her": [
+       "You have no name, darling. You have a size. And your job is to fit.",
+       "Bambi doesn't think. Bambi trembles, bambi takes, bambi says thank you. I'll do the rest for you.",
+       "Look at the ceiling, hole. Your face belongs to the past, and your ass to me."
+      ],
       "slave of pleasure - they grab her, fuck her, and she cums on her own without controlling it; orgasm after orgasm until the pleasure holds her tighter than a chain": [
        "They grab you as you pass, bend you over anything and take you. And you cum before you can even be surprised.",
        "You don't control it. Your body cums on its own, every time someone goes into you.",
@@ -8284,7 +8393,8 @@
        "The emptier you feel in your head, the more you want to be full inside.",
        "Nobody likes being empty the way you do. Because nobody loves being filled the way you do.",
        "Repeat after me: I'm empty until they fill me.",
-       "Empty head, empty hole, open mouth. Ready for them."
+       "Empty head, empty hole, open mouth. Ready for them.",
+       "You are empty and full at the same time. That is the only title you still own."
       ],
       "you don't have to think - the relief of not having to think, decide or choose anymore; someone thinks for her, and she only listens, opens and does as she's told": [
        "You don't have to think. I think for you. You only listen.",
@@ -8363,7 +8473,10 @@
        "Milking in the morning, breeding in the evening, waiting in the stall at night. Your whole calendar.",
        "Milked in front of everyone, face to the floor. They count the drops and laugh at how many.",
        "Stud after stud. Nobody asks the mare if she's tired.",
-       "There's no room left in the book next to your number. They started a new page."
+       "There's no room left in the book next to your number. They started a new page.",
+       "They milk you like a cow, only you are the cow. The milk comes from your ass, and the calf stays inside.",
+       "Every seed is another entry in the breeding book. One, two, three…",
+       "You will drip after every orgasm, after every one of them. Your ass is a bottomless well — and that is good news."
       ],
       "covered - she lies in the middle and they stand around her; one after another they finish on her until she's covered in warm cum, glistening and marked": [
        "You lie in the middle. They stand around you. Each one finishes on you.",
@@ -8448,7 +8561,9 @@
        "One need met, the next already waiting. A body gets no day off.",
        "You're not even a whore. A whore has a price. You're free and forever.",
        "Holes, mouth, warmth. That's all that's left of you, and all they want from you.",
-       "Your body works while you sleep. You wake up already filled."
+       "Your body works while you sleep. You wake up already filled.",
+       "Your body is furniture. Only furniture doesn't ask for more after being used.",
+       "You have no opinion. You have a job: to take, to endure and to say thank you."
       ],
       "livestock - they treat her like a head of livestock: looked over, checked, tagged and kept in a pen so she's at hand whenever they feel like it": [
        "You're not a human anymore. You're livestock. A head of stock for use.",
@@ -8519,7 +8634,8 @@
        "The collar is your jewellery. The only jewellery they left you.",
        "Mmmhh. That's all you can say. And it's all he needs.",
        "Repeat after me, when he takes the gag out: I wear a collar and I go where I'm led.",
-       "He clipped the leash to the bed leg and left. You wait. On your knees. As long as he wants."
+       "He clipped the leash to the bed leg and left. You wait. On your knees. As long as he wants.",
+       "Clamps on your wrists, a leash on your neck. You can't run, because there is nowhere to run. This hole is your home now."
       ],
       "spreader bar - a bar between her ankles keeps her legs wide; she can't close them, can't cover herself, can't run, she's open for anyone": [
        "A bar between your ankles. Legs wide. You can't close them, even if you cry.",
@@ -8533,7 +8649,9 @@
        "He slides in without resistance. The bar took away the only defence you had.",
        "When they take it off, your legs will keep spreading on their own for a long time. They've learned.",
        "Repeat after me: I'm spread and I can't close.",
-       "Open, strapped, ready. That's how they'll leave you for the night. For anyone who comes."
+       "Open, strapped, ready. That's how they'll leave you for the night. For anyone who comes.",
+       "The bar holds you spread like a pinned butterfly. Butterflies don't close their wings until someone says so.",
+       "Hands behind your head, legs wide, hole open. That is not a position, bambi. That is your new marital status."
       ],
       "tied to the chair - they tied her facing the chair back, ass pushed out, wrists and ankles in straps, so they can go deeper and harder, and she can't move an inch away": [
        "They tied you facing the back of the chair. Ass pushed out. You can't move an inch away.",
@@ -8547,7 +8665,9 @@
        "A hand on your neck presses you to the chair back. Lower. Pushed out even more.",
        "They left you like that for a while. You wait, pushed out, a thigh dripping. You hear footsteps.",
        "Repeat after me: I'm tied up so they can take me harder.",
-       "They'll untie you when they're done. And they'll be done when you no longer remember your name."
+       "They'll untie you when they're done. And they'll be done when you no longer remember your name.",
+       "You struggle. Good. Struggling is the only thing you still refuse. The rest of you doesn't listen anymore.",
+       "You lie pinned and full. Full of fear, full of waiting. The clamps hold your body. I hold the rest."
       ],
       "in a haze - she wakes up foggy after a night with them; she remembers fragments, her body remembers more: every fingerprint, every drop, every more": [
        "You wake up in a haze. You remember fragments. Your body remembers everything.",
